@@ -132,6 +132,7 @@ async function processEntries(entries, settings) {
       current: i + 1,
       total,
       entry: result,
+      resultsSoFar: results.slice(),
     }).catch(() => {});
 
     if (throttle && i < total - 1) {
@@ -190,23 +191,25 @@ function buildProfileURL(platform, username) {
   const p = platform.toLowerCase().trim();
   let handle = username.replace(/^@/, '').trim();
 
-  if (username.startsWith('http://') || username.startsWith('https://')) {
+  if (username.startsWith('https://')) {
     return username;
   }
+
+  const encoded = encodeURIComponent(handle);
 
   switch (p) {
     case 'x':
     case 'twitter':
-      return `https://x.com/${handle}`;
+      return `https://x.com/${encoded}`;
     case 'instagram':
-      return `https://www.instagram.com/${handle}/`;
+      return `https://www.instagram.com/${encoded}/`;
     case 'facebook':
-      return `https://www.facebook.com/${handle}`;
+      return `https://www.facebook.com/${encoded}`;
     case 'youtube':
-      if (handle.startsWith('UC') || handle.startsWith('UC')) {
-        return `https://www.youtube.com/channel/${handle}`;
+      if (handle.startsWith('UC')) {
+        return `https://www.youtube.com/channel/${encoded}`;
       }
-      return `https://www.youtube.com/@${handle}`;
+      return `https://www.youtube.com/@${encoded}`;
     default:
       return null;
   }
@@ -240,7 +243,11 @@ async function checkWikipedia(urlOrTitle) {
   let title;
   if (urlOrTitle.startsWith('http')) {
     const match = urlOrTitle.match(/\/wiki\/(.+)/);
-    title = match ? decodeURIComponent(match[1]) : urlOrTitle;
+    try {
+      title = match ? decodeURIComponent(match[1]) : urlOrTitle;
+    } catch {
+      title = match ? match[1] : urlOrTitle;
+    }
   } else {
     title = urlOrTitle;
   }
@@ -271,7 +278,15 @@ async function checkWikipedia(urlOrTitle) {
 }
 
 async function checkWebsite(url) {
-  if (!url.startsWith('http')) url = 'https://' + url;
+  if (!url.startsWith('http://') && !url.startsWith('https://')) url = 'https://' + url;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL scheme' };
+    }
+  } catch {
+    return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL' };
+  }
 
   try {
     const resp = await fetch(url, { method: 'HEAD', mode: 'no-cors' });

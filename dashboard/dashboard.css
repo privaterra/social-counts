@@ -185,6 +185,12 @@ header h1 {
   margin-bottom: 4px;
 }
 
+.form-row label.toggle-row {
+  display: flex;
+  color: var(--text);
+  margin-bottom: 0;
+}
+
 .form-row input[type="text"],
 .form-row input[type="password"],
 .form-row input[type="number"] {

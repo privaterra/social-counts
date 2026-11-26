@@ -53,6 +53,7 @@ function bindEvents() {
 
   $('#throttle-enabled').addEventListener('change', updateThrottleVisibility);
   $('#btn-save-throttle').addEventListener('click', saveThrottleSettings);
+  $('#btn-download-partial').addEventListener('click', downloadResults);
 
   $('#input-file-picker').addEventListener('change', (e) => {
     const file = e.target.files[0];
@@ -65,6 +66,10 @@ function bindEvents() {
   chrome.runtime.onMessage.addListener((message) => {
     if (message.action === 'progressUpdate') {
       updateProgress(message.current, message.total, message.entry);
+      if (message.resultsSoFar) {
+        processingResults = message.resultsSoFar;
+        autoSaveResults(message.resultsSoFar, message.current, message.total);
+      }
     }
   });
 }
@@ -207,12 +212,16 @@ async function startProcessing() {
   hide($('#results-section'));
 
   const logEl = $('#progress-log');
-  logEl.innerHTML = '';
+  logEl.replaceChildren();
 
   startTime = Date.now();
   processingResults = [];
 
   addLog(`Starting: ${parsedEntries.length} entries to process...`);
+
+  show($('#partial-download-row'));
+  const partialBtn = $('#btn-download-partial');
+  partialBtn.textContent = `Download Partial (0/${parsedEntries.length})`;
 
   const settings = await getSettings();
   const results = await chrome.runtime.sendMessage({
@@ -221,6 +230,8 @@ async function startProcessing() {
     settings,
   });
 
+  hide($('#partial-download-row'));
+  chrome.storage.local.remove(['partialResults', 'partialProgress']);
   processingResults = results;
   showResults(results);
 }
@@ -240,6 +251,12 @@ function updateProgress(current, total, entry) {
   const status = entry.error ? 'error' : 'success';
   const detail = entry.error || `Followers: ${entry.followers || 'N/A'}`;
   addLog(`[${current}/${total}] ${entry.member} (${entry.platform}): ${detail}`, status);
+}
+
+function autoSaveResults(results, current, total) {
+  chrome.storage.local.set({ partialResults: results, partialProgress: { current, total } });
+  const btn = $('#btn-download-partial');
+  if (btn) btn.textContent = `Download Partial (${current}/${total})`;
 }
 
 function addLog(text, type = '') {
@@ -286,8 +303,7 @@ function showResults(results) {
     tbody.appendChild(tr);
   }
   table.appendChild(tbody);
-  container.innerHTML = '';
-  container.appendChild(table);
+  container.replaceChildren(table);
 }
 
 function downloadResults() {
