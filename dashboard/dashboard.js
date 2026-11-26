@@ -1,14 +1,22 @@
 import { parseCSV, validateCSV, toCSV } from '../lib/csv.js';
-import { getSettings, saveSetting } from '../lib/storage.js';
+import { getSettings, saveSetting, saveSettings } from '../lib/storage.js';
 
 let csvContent = null;
 let parsedEntries = [];
 let processingResults = [];
 let startTime = null;
+let resultMap = {};
+let isResuming = false;
+let resumeSkipIndices = [];
 
 const $ = (sel) => document.querySelector(sel);
 const show = (el) => { el.style.display = ''; };
 const hide = (el) => { el.style.display = 'none'; };
+
+const PLATFORM_DELAY_KEYS = [
+  'x', 'instagram', 'facebook', 'youtube', 'linkedin',
+  'bluesky', 'wikipedia', 'website',
+];
 
 document.addEventListener('DOMContentLoaded', async () => {
   await init();
@@ -23,9 +31,14 @@ async function init() {
   $('#bsky-password').value = settings.blueskyAppPassword;
 
   $('#throttle-enabled').checked = settings.throttleEnabled !== false;
-  $('#throttle-scrape').value = settings.throttleDelayScrape ?? 5;
-  $('#throttle-api').value = settings.throttleDelayApi ?? 1;
+  const delays = settings.platformDelays || {};
+  for (const key of PLATFORM_DELAY_KEYS) {
+    const el = $(`#delay-${key}`);
+    if (el) el.value = delays[key] ?? (key === 'bluesky' || key === 'wikipedia' || key === 'website' ? 1 : 5);
+  }
   updateThrottleVisibility();
+
+  $('#resume-enabled').checked = settings.resumeEnabled !== false;
 
   if (settings.blueskyHandle) {
     updateBlueskyStatus(true);
@@ -47,13 +60,19 @@ function bindEvents() {
   $('#btn-check-file').addEventListener('click', checkFile);
   $('#btn-save-input-default').addEventListener('click', saveInputDefault);
   $('#btn-save-output-default').addEventListener('click', saveOutputDefault);
-  $('#btn-start').addEventListener('click', startProcessing);
+  $('#btn-start').addEventListener('click', () => startProcessing(false));
   $('#btn-download').addEventListener('click', downloadResults);
   $('#btn-restart').addEventListener('click', restart);
 
   $('#throttle-enabled').addEventListener('change', updateThrottleVisibility);
   $('#btn-save-throttle').addEventListener('click', saveThrottleSettings);
   $('#btn-download-partial').addEventListener('click', downloadResults);
+  $('#btn-stop').addEventListener('click', stopProcessing);
+
+  $('#btn-resume').addEventListener('click', () => startProcessing(true));
+  $('#btn-start-fresh').addEventListener('click', startFresh);
+
+  $('#resume-enabled').addEventListener('change', handleResumeToggle);
 
   $('#input-file-picker').addEventListener('change', (e) => {
     const file = e.target.files[0];
@@ -65,10 +84,17 @@ function bindEvents() {
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.action === 'progressUpdate') {
+      if (message.isNotice) {
+        addLog(message.entry.status, 'notice');
+        return;
+      }
       updateProgress(message.current, message.total, message.entry);
       if (message.resultsSoFar) {
-        processingResults = message.resultsSoFar;
-        autoSaveResults(message.resultsSoFar, message.current, message.total);
+        for (const r of message.resultsSoFar) {
+          if (r._index != null) resultMap[r._index] = r;
+        }
+        processingResults = buildFullResults();
+        autoSaveResults(message.current, message.total);
       }
     }
   });
@@ -144,14 +170,64 @@ async function checkFile() {
     checkBtn.textContent = 'OK';
     checkBtn.className = 'btn btn-success btn-sm';
     checkBtn.disabled = true;
-    show($('#start-section'));
+
+    await checkResumeState();
   } else {
     msgEl.className = 'msg show error';
     msgEl.textContent = `Validation errors: ${result.errors.join('; ')}`;
     checkBtn.textContent = 'Check';
     checkBtn.className = 'btn btn-secondary btn-sm';
     hide($('#start-section'));
+    hide($('#resume-section'));
   }
+}
+
+async function checkResumeState() {
+  const resumeEnabled = $('#resume-enabled').checked;
+  hide($('#resume-section'));
+
+  if (!resumeEnabled) {
+    await chrome.storage.local.remove('resumeState');
+    show($('#start-section'));
+    return;
+  }
+
+  const data = await chrome.storage.local.get('resumeState');
+  const state = data.resumeState;
+
+  if (state && state.entryCount === parsedEntries.length && state.inputFileName === $('#input-file-name').value) {
+    const completedCount = Object.values(state.resultMap).filter(r => r.processStatus === 'ok').length;
+    const skippedCount = Object.values(state.resultMap).filter(r => r.processStatus === 'skipped').length;
+    const errorCount = Object.values(state.resultMap).filter(r => r.processStatus === 'error' || r.processStatus === 'not_obtained').length;
+    const remaining = parsedEntries.length - completedCount;
+    const ago = formatTimeAgo(state.timestamp);
+
+    $('#resume-details').textContent =
+      `${completedCount} of ${parsedEntries.length} entries completed${skippedCount ? `, ${skippedCount} skipped` : ''}${errorCount ? `, ${errorCount} errors` : ''}. ` +
+      `${remaining} entries remaining. Last run: ${ago}.`;
+
+    show($('#resume-section'));
+    hide($('#start-section'));
+  } else {
+    show($('#start-section'));
+  }
+}
+
+function formatTimeAgo(timestamp) {
+  const diff = Date.now() - timestamp;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+async function startFresh() {
+  await chrome.storage.local.remove('resumeState');
+  hide($('#resume-section'));
+  show($('#start-section'));
 }
 
 function resetValidation() {
@@ -160,6 +236,7 @@ function resetValidation() {
   checkBtn.className = 'btn btn-secondary btn-sm';
   checkBtn.disabled = false;
   hide($('#start-section'));
+  hide($('#resume-section'));
   csvContent = null;
   parsedEntries = [];
 }
@@ -179,14 +256,18 @@ function updateThrottleVisibility() {
 
 async function saveThrottleSettings() {
   const enabled = $('#throttle-enabled').checked;
-  const scrapeDelay = parseInt($('#throttle-scrape').value, 10) || 5;
-  const apiDelay = parseInt($('#throttle-api').value, 10) || 1;
+  const platformDelays = {};
+  for (const key of PLATFORM_DELAY_KEYS) {
+    const el = $(`#delay-${key}`);
+    if (el) platformDelays[key] = parseInt(el.value, 10) || 1;
+  }
 
-  await saveSetting('throttleEnabled', enabled);
-  await saveSetting('throttleDelayScrape', scrapeDelay);
-  await saveSetting('throttleDelayApi', apiDelay);
+  await saveSettings({
+    throttleEnabled: enabled,
+    platformDelays,
+  });
 
-  showTempMsg('Throttle settings saved.', 'success');
+  showTempMsg('Rate limiting settings saved.', 'success');
 }
 
 async function saveOutputDefault() {
@@ -197,6 +278,18 @@ async function saveOutputDefault() {
   }
 }
 
+async function handleResumeToggle() {
+  const enabled = $('#resume-enabled').checked;
+  await saveSetting('resumeEnabled', enabled);
+  if (!enabled) {
+    await chrome.storage.local.remove('resumeState');
+    hide($('#resume-section'));
+    if (parsedEntries.length > 0) show($('#start-section'));
+  } else if (parsedEntries.length > 0) {
+    await checkResumeState();
+  }
+}
+
 function showTempMsg(text, type) {
   const msgEl = $('#file-validation-msg');
   msgEl.className = `msg show ${type}`;
@@ -204,10 +297,11 @@ function showTempMsg(text, type) {
   setTimeout(() => msgEl.classList.remove('show'), 2500);
 }
 
-async function startProcessing() {
+async function startProcessing(resume) {
   if (parsedEntries.length === 0) return;
 
   hide($('#start-section'));
+  hide($('#resume-section'));
   show($('#progress-section'));
   hide($('#results-section'));
 
@@ -215,25 +309,102 @@ async function startProcessing() {
   logEl.replaceChildren();
 
   startTime = Date.now();
-  processingResults = [];
+  resultMap = {};
+  resumeSkipIndices = [];
+  isResuming = resume;
 
-  addLog(`Starting: ${parsedEntries.length} entries to process...`);
+  if (resume) {
+    const data = await chrome.storage.local.get('resumeState');
+    const state = data.resumeState;
+    if (state && state.resultMap) {
+      resultMap = state.resultMap;
+      resumeSkipIndices = Object.keys(resultMap)
+        .filter(i => resultMap[i].processStatus === 'ok')
+        .map(Number);
+      const skipped = resumeSkipIndices.length;
+      addLog(`Resuming: ${skipped} entries already completed, ${parsedEntries.length - skipped} remaining...`);
+    }
+  } else {
+    addLog(`Starting: ${parsedEntries.length} entries to process...`);
+  }
+
+  processingResults = buildFullResults();
 
   show($('#partial-download-row'));
+  show($('#btn-stop'));
   const partialBtn = $('#btn-download-partial');
-  partialBtn.textContent = `Download Partial (0/${parsedEntries.length})`;
+  const toProcess = parsedEntries.length - resumeSkipIndices.length;
+  partialBtn.textContent = `Download Partial (0/${toProcess})`;
 
   const settings = await getSettings();
-  const results = await chrome.runtime.sendMessage({
+  const platformDelays = {};
+  for (const key of PLATFORM_DELAY_KEYS) {
+    const el = $(`#delay-${key}`);
+    if (el) platformDelays[key] = parseInt(el.value, 10) || 1;
+  }
+  settings.platformDelays = platformDelays;
+
+  const response = await chrome.runtime.sendMessage({
     action: 'processEntries',
     entries: parsedEntries,
     settings,
+    skipIndices: resumeSkipIndices,
   });
 
+  hide($('#btn-stop'));
   hide($('#partial-download-row'));
-  chrome.storage.local.remove(['partialResults', 'partialProgress']);
-  processingResults = results;
-  showResults(results);
+
+  const { results: newResults, stopped, rateLimitedPlatforms } = response;
+
+  for (const r of newResults) {
+    if (r._index != null) resultMap[r._index] = r;
+  }
+  processingResults = buildFullResults();
+
+  if (stopped) {
+    const resumeEnabled = $('#resume-enabled').checked;
+    if (resumeEnabled) {
+      const save = confirm('Processing stopped. Save progress so you can resume later?');
+      if (save) {
+        saveResumeState();
+        addLog('Progress saved. You can resume later.');
+      } else {
+        await chrome.storage.local.remove('resumeState');
+        addLog('Progress not saved.');
+      }
+    } else {
+      addLog('Processing stopped.');
+    }
+  } else {
+    await chrome.storage.local.remove(['resumeState', 'partialResults', 'partialProgress']);
+    if (rateLimitedPlatforms && rateLimitedPlatforms.length > 0) {
+      addLog(`Note: ${rateLimitedPlatforms.join(', ')} hit rate limits. Skipped entries can be retried via resume.`, 'warning');
+      if ($('#resume-enabled').checked) {
+        saveResumeState();
+      }
+    }
+  }
+
+  showResults(processingResults);
+}
+
+function buildFullResults() {
+  return parsedEntries.map((entry, i) => {
+    if (resultMap[i]) return resultMap[i];
+    return {
+      member: entry.member,
+      platform: entry.platform,
+      username: entry.username,
+      processStatus: 'pending',
+    };
+  }).filter(r => r.processStatus !== 'pending');
+}
+
+async function stopProcessing() {
+  const btn = $('#btn-stop');
+  btn.disabled = true;
+  btn.textContent = 'Stopping...';
+  await chrome.runtime.sendMessage({ action: 'stopProcessing' });
 }
 
 function updateProgress(current, total, entry) {
@@ -248,15 +419,42 @@ function updateProgress(current, total, entry) {
   const etaMin = Math.ceil(remaining / 60000);
   $('#progress-eta').textContent = current < total ? `ETA: ~${etaMin}m` : 'Done';
 
-  const status = entry.error ? 'error' : 'success';
-  const detail = entry.error || `Followers: ${entry.followers || 'N/A'}`;
-  addLog(`[${current}/${total}] ${entry.member} (${entry.platform}): ${detail}`, status);
+  let logType = 'success';
+  let detail = `Followers: ${entry.followers || 'N/A'}`;
+
+  if (entry.processStatus === 'skipped') {
+    logType = 'skipped';
+    detail = 'Skipped (rate limited)';
+  } else if (entry.processStatus === 'error') {
+    logType = 'error';
+    detail = entry.error || 'Error';
+  } else if (entry.processStatus === 'not_obtained') {
+    logType = 'warning';
+    detail = 'No data obtained';
+  }
+
+  addLog(`[${current}/${total}] ${entry.member} (${entry.platform}): ${detail}`, logType);
 }
 
-function autoSaveResults(results, current, total) {
-  chrome.storage.local.set({ partialResults: results, partialProgress: { current, total } });
+function autoSaveResults(current, total) {
+  chrome.storage.local.set({ partialResults: processingResults, partialProgress: { current, total } });
   const btn = $('#btn-download-partial');
   if (btn) btn.textContent = `Download Partial (${current}/${total})`;
+
+  if ($('#resume-enabled').checked) {
+    saveResumeState();
+  }
+}
+
+function saveResumeState() {
+  chrome.storage.local.set({
+    resumeState: {
+      inputFileName: $('#input-file-name').value,
+      entryCount: parsedEntries.length,
+      resultMap: { ...resultMap },
+      timestamp: Date.now(),
+    },
+  });
 }
 
 function addLog(text, type = '') {
@@ -271,7 +469,7 @@ function addLog(text, type = '') {
 function showResults(results) {
   show($('#results-section'));
 
-  const headers = ['Member', 'Platform', 'Username', 'Followers', 'Last Updated', 'Status', 'Checked At'];
+  const headers = ['Member', 'Platform', 'Username', 'Followers', 'Last Updated', 'Status', 'Process Status', 'Checked At'];
   const container = $('#results-table-container');
 
   const table = document.createElement('table');
@@ -293,6 +491,7 @@ function showResults(results) {
       r.followers || 'N/A',
       r.lastPosted || 'N/A',
       r.status || r.error || 'N/A',
+      r.processStatus || 'N/A',
       r.checkedAt ? new Date(r.checkedAt).toLocaleString() : 'N/A',
     ];
     cells.forEach(val => {
@@ -309,7 +508,7 @@ function showResults(results) {
 function downloadResults() {
   if (processingResults.length === 0) return;
 
-  const outputHeaders = ['Member', 'Platform', 'Username', 'Followers', 'Last Updated', 'Status', 'Checked At'];
+  const outputHeaders = ['Member', 'Platform', 'Username', 'Followers', 'Last Updated', 'Status', 'Process Status', 'Checked At'];
   const rows = processingResults.map(r => ({
     'Member': r.member,
     'Platform': r.platform,
@@ -317,6 +516,7 @@ function downloadResults() {
     'Followers': r.followers || 'N/A',
     'Last Updated': r.lastPosted || 'N/A',
     'Status': r.status || r.error || 'N/A',
+    'Process Status': r.processStatus || 'N/A',
     'Checked At': r.checkedAt || '',
   }));
 
@@ -336,9 +536,13 @@ function restart() {
   hide($('#progress-section'));
   hide($('#results-section'));
   hide($('#start-section'));
+  hide($('#resume-section'));
   resetValidation();
   $('#input-file-picker').value = '';
   processingResults = [];
   csvContent = null;
   parsedEntries = [];
+  resultMap = {};
+  isResuming = false;
+  resumeSkipIndices = [];
 }

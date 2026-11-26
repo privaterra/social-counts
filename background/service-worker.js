@@ -1,10 +1,18 @@
+let stopRequested = false;
+
 chrome.action.onClicked.addListener(() => {
   chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/dashboard.html') });
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'processEntries') {
-    processEntries(message.entries, message.settings).then(sendResponse);
+    stopRequested = false;
+    processEntries(message.entries, message.settings, message.skipIndices || []).then(sendResponse);
+    return true;
+  }
+  if (message.action === 'stopProcessing') {
+    stopRequested = true;
+    sendResponse({ stopped: true });
     return true;
   }
   if (message.action === 'checkLoginStatus') {
@@ -87,17 +95,60 @@ function normalizeCount(raw) {
   return String(Math.round(num * multiplier));
 }
 
-async function processEntries(entries, settings) {
+const DEFAULT_PLATFORM_DELAYS = {
+  x: 6, instagram: 8, facebook: 6, youtube: 5, linkedin: 10,
+  bluesky: 1, wikipedia: 1, website: 1,
+};
+
+async function processEntries(entries, settings, skipIndices) {
   const results = [];
   const total = entries.length;
   const throttle = settings.throttleEnabled !== false;
-  const delayScrape = (settings.throttleDelayScrape ?? 5) * 1000;
-  const delayApi = (settings.throttleDelayApi ?? 1) * 1000;
+  const platformDelays = settings.platformDelays || DEFAULT_PLATFORM_DELAYS;
+  const skipSet = new Set(skipIndices);
+  const rateLimitedPlatforms = new Set();
+  const platformFailures = {};
+  const platformThrottleMultiplier = {};
+  let processedCount = 0;
+  const toProcess = total - skipSet.size;
+  let stopped = false;
 
   for (let i = 0; i < total; i++) {
+    if (stopRequested) {
+      stopped = true;
+      break;
+    }
+
     const entry = entries[i];
-    const platform = entry.platform.toLowerCase();
-    let result = { member: entry.member, platform: entry.platform, username: entry.username };
+    const platform = normalizePlatform(entry.platform);
+
+    if (skipSet.has(i)) continue;
+
+    if (rateLimitedPlatforms.has(platform)) {
+      const result = {
+        _index: i,
+        member: entry.member,
+        platform: entry.platform,
+        username: entry.username,
+        followers: 'N/A',
+        lastPosted: 'N/A',
+        status: 'Skipped (Rate Limited)',
+        processStatus: 'skipped',
+        checkedAt: new Date().toISOString(),
+      };
+      results.push(result);
+      processedCount++;
+      chrome.runtime.sendMessage({
+        action: 'progressUpdate',
+        current: processedCount,
+        total: toProcess,
+        entry: result,
+        resultsSoFar: results.slice(),
+      }).catch(() => {});
+      continue;
+    }
+
+    let result = { _index: i, member: entry.member, platform: entry.platform, username: entry.username };
     let isApiPlatform = false;
 
     try {
@@ -124,28 +175,71 @@ async function processEntries(entries, settings) {
       result.status = 'Error';
     }
 
+    if (result.error) {
+      result.processStatus = 'error';
+      platformFailures[platform] = (platformFailures[platform] || 0) + 1;
+
+      if (platformFailures[platform] >= 2 && !platformThrottleMultiplier[platform]) {
+        platformThrottleMultiplier[platform] = 2;
+        chrome.runtime.sendMessage({
+          action: 'progressUpdate',
+          current: processedCount,
+          total: toProcess,
+          entry: { member: '---', platform: entry.platform, username: '---',
+            status: `Rate limiting detected on ${entry.platform} - increasing delay` },
+          isNotice: true,
+        }).catch(() => {});
+      }
+
+      if (platformFailures[platform] >= 4) {
+        rateLimitedPlatforms.add(platform);
+        chrome.runtime.sendMessage({
+          action: 'progressUpdate',
+          current: processedCount,
+          total: toProcess,
+          entry: { member: '---', platform: entry.platform, username: '---',
+            status: `${entry.platform} flagged as rate-limited - skipping remaining entries` },
+          isNotice: true,
+        }).catch(() => {});
+      }
+    } else if ((!result.followers || result.followers === 'N/A') &&
+               (!result.lastPosted || result.lastPosted === 'N/A') &&
+               !isApiPlatform) {
+      result.processStatus = 'not_obtained';
+      platformFailures[platform] = (platformFailures[platform] || 0) + 1;
+      if (platformFailures[platform] >= 4) {
+        rateLimitedPlatforms.add(platform);
+      }
+    } else {
+      result.processStatus = 'ok';
+      platformFailures[platform] = 0;
+      delete platformThrottleMultiplier[platform];
+    }
+
     if (result.followers) result.followers = normalizeCount(result.followers);
     if (result.following) result.following = normalizeCount(result.following);
     if (result.likes) result.likes = normalizeCount(result.likes);
 
     result.checkedAt = new Date().toISOString();
     results.push(result);
+    processedCount++;
 
     chrome.runtime.sendMessage({
       action: 'progressUpdate',
-      current: i + 1,
-      total,
+      current: processedCount,
+      total: toProcess,
       entry: result,
       resultsSoFar: results.slice(),
     }).catch(() => {});
 
-    if (throttle && i < total - 1) {
-      const delay = isApiPlatform ? delayApi : delayScrape;
-      await new Promise(r => setTimeout(r, delay));
+    if (throttle && processedCount < toProcess && !stopRequested) {
+      const baseDelay = (platformDelays[platform] ?? (isApiPlatform ? 1 : 5)) * 1000;
+      const multiplier = platformThrottleMultiplier[platform] || 1;
+      await new Promise(r => setTimeout(r, baseDelay * multiplier));
     }
   }
 
-  return results;
+  return { results, stopped, rateLimitedPlatforms: [...rateLimitedPlatforms] };
 }
 
 async function scrapeProfile(platform, username) {

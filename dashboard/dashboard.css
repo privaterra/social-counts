@@ -286,6 +286,32 @@ input[type="file"] {
   padding-top: 0;
 }
 
+/* Platform delays grid */
+.platform-delays-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+
+.form-row.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.form-row.inline label {
+  display: inline;
+  margin-bottom: 0;
+  min-width: 110px;
+  flex-shrink: 0;
+}
+
+.form-row.inline .input-narrow {
+  width: 60px !important;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -324,6 +350,12 @@ input[type="file"] {
   color: white;
 }
 
+.btn-danger {
+  background: var(--danger);
+  color: white;
+}
+.btn-danger:hover:not(:disabled) { background: #b91c1c; }
+
 .btn-sm { padding: 4px 12px; font-size: 12px; }
 .btn-lg { padding: 12px 32px; font-size: 16px; }
 .btn-block { width: 100%; }
@@ -341,6 +373,22 @@ input[type="file"] {
 .msg.success { background: var(--success-bg); color: var(--success); }
 .msg.error { background: var(--danger-bg); color: var(--danger); }
 .msg.info { background: #eff6ff; color: var(--primary); }
+
+/* Resume banner */
+.resume-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resume-info h2 {
+  color: var(--warning);
+}
+
+.resume-actions {
+  display: flex;
+  gap: 8px;
+}
 
 /* Progress */
 .progress-info { margin-bottom: 16px; }
@@ -385,6 +433,9 @@ input[type="file"] {
 
 .log-entry.success { color: #4ade80; }
 .log-entry.error { color: #f87171; }
+.log-entry.warning { color: #fbbf24; }
+.log-entry.skipped { color: #94a3b8; }
+.log-entry.notice { color: #fbbf24; font-style: italic; }
 
 /* Results */
 .results-actions {
