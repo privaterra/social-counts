@@ -10,6 +10,7 @@ A Google Chrome extension that obtains follower counts, last-updated dates, and 
 | Instagram | Followers, privacy status | DOM scraping |
 | Facebook | Followers / likes | DOM scraping |
 | YouTube | Subscribers, last upload | DOM scraping |
+| LinkedIn | Followers | DOM scraping |
 | Bluesky | Followers, following, posts | AT Protocol API |
 | Wikipedia | Page existence, last revision | MediaWiki API |
 | Website | Accessibility (reachable or not) | HTTP HEAD request |
@@ -36,29 +37,48 @@ A Google Chrome extension that obtains follower counts, last-updated dates, and 
 ### Verify Installation
 
 After loading the extension:
-- Click the **SC** icon in the toolbar
-- The dashboard should open in a new tab showing the welcome screen
+- Click the **SC** icon in the toolbar to open the popup with quick controls
+- Click **Open Dashboard** in the popup (or navigate to the extension's dashboard page) to see the welcome screen
 - Click **Get Started** to see the options panel
 
 ## Usage
 
-### 1. Welcome Screen
-Click the extension icon to open the dashboard. Click **Get Started** to continue.
+### 1. Extension Popup
+Click the **SC** icon in the toolbar to open a compact popup with:
+- **Stop** — Halt processing in progress and optionally save resume state
+- **Save** — Download the latest results CSV at any time
+- **Resume** — Pick up where you left off from a previous run
+- **Open Dashboard** — Navigate to the full options & processing dashboard
 
-### 2. Options Screen
+### 2. Welcome Screen
+Open the dashboard and click **Get Started** to continue.
+
+### 3. Options Screen
 
 **Login Status** — Shows whether you're currently logged into each social media platform in Chrome. This is informational; you need to be logged in for the scraping to access profile pages that require authentication.
 
 **Bluesky API Credentials** — Optional. The extension uses Bluesky's public API, which works without credentials. Adding your handle and an [App Password](https://bsky.app/settings/app-passwords) can improve reliability for rate-limited lookups.
 
+**Rate Limiting** — Configurable per-platform delays between requests. Delays auto-increase when rate limiting is detected during processing. Each platform has an independent delay setting (e.g., 6s for X, 10s for LinkedIn, 1s for Bluesky API).
+
+**Resume** — When enabled, processing progress is saved after each entry so you can resume where you left off if stopped or interrupted.
+
+**Log File** — Enable verbose logging to capture detailed processing information for troubleshooting. Set a custom filename; the log auto-downloads when processing completes.
+
 **Input File** — Click **Choose File** to select your CSV. Click **Check** to validate it. If valid, the button turns green and **Start Processing** appears.
 
 **Output File** — Set the filename for the downloaded results CSV.
 
-### 3. Processing
-Click **Start Processing** to begin. The extension visits each account's profile page and extracts data. A progress bar shows completion percentage and estimated time.
+### 4. Processing
+Click **Start Processing** to begin. The extension visits each account's profile page and extracts data. The progress panel shows:
+- Completion percentage and progress bar
+- Estimated time remaining in days/hours/minutes format
+- A live log with status icons for each entry (checkmark for success, error icon, skip icon, warning, etc.)
+- **Download Partial** to save results so far
+- **Stop Processing** to halt and optionally save resume state
+- **Download Log** (when logging is enabled)
 
-### 4. Results
+### 5. Results
 When finished, view the results table and click **Download CSV** to save.
 
 ## CSV Format
@@ -79,7 +99,7 @@ Del. Eleanor Holmes Norton (D-DC-01),website,https://norton.house.gov
 ```
 
 - **Username** can be a handle (`@SenSanders`), a bare name (`repemiliasykes`), or a full URL (`https://www.facebook.com/SenatorTedCruz`)
-- **Platform** values: `X`, `twitter`, `instagram`, `facebook`, `youtube`, `bluesky`, `wikipedia`, `website`
+- **Platform** values: `X`, `twitter`, `instagram`, `facebook`, `youtube`, `linkedin`, `bluesky`, `wikipedia`, `website`
 - A sample file is included at `sample/sample-input.csv`
 
 ### Output File
@@ -93,6 +113,10 @@ Member,Platform,Username,Followers,Last Updated,Status,Checked At
 ```
 social-counts/
 ├── manifest.json              # Chrome extension manifest (v3)
+├── popup/
+│   ├── popup.html             # Extension popup UI (stop/save/resume)
+│   ├── popup.css              # Popup styles
+│   └── popup.js               # Popup logic
 ├── dashboard/
 │   ├── dashboard.html         # Full-page dashboard UI
 │   ├── dashboard.css          # Styles
@@ -111,10 +135,12 @@ social-counts/
 
 ## How It Works
 
-- **Scraping platforms** (X, Instagram, Facebook, YouTube): The extension opens each profile in a background tab, injects a content script to extract data from the DOM, then closes the tab.
+- **Scraping platforms** (X, Instagram, Facebook, YouTube, LinkedIn): The extension opens each profile in a background tab, injects a content script to extract data from the DOM, then closes the tab. Per-platform throttle delays are applied between requests, and delays auto-increase when rate limiting is detected.
 - **Bluesky**: Uses the public AT Protocol API (`app.bsky.actor.getProfile`) — no tab needed.
 - **Wikipedia**: Uses the MediaWiki API to check page existence and last revision timestamp — no tab needed.
 - **Website**: Performs an HTTP request to check accessibility — no tab needed.
+
+Processing progress is saved after each entry when resume is enabled, allowing you to stop and continue later. The extension popup provides quick access to stop, save, and resume controls without opening the full dashboard.
 
 ## Permissions
 
@@ -131,6 +157,8 @@ social-counts/
 - **"Not Logged In" for a platform** — Open that platform in a Chrome tab and log in, then click Refresh Status.
 - **Scraping returns "N/A"** — Social media sites frequently change their HTML. The selectors may need updating if a platform redesigns their profile pages.
 - **Extension icon missing** — Click the puzzle-piece icon in Chrome's toolbar and pin "Social Counts".
+- **Rate limited / skipped entries** — Enable rate limiting in settings and increase the delay for the affected platform. Skipped entries can be retried via the resume feature.
+- **Need more detail on what happened** — Enable the **Log File** option before processing. The verbose log captures every request, response, timing detail, and error for troubleshooting.
 
 ## License
 
