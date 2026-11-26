@@ -44,6 +44,10 @@ async function checkLoginStatus() {
       urls: ['https://www.youtube.com', 'https://accounts.google.com', 'https://youtube.com'],
       names: ['SID', 'SSID', 'LOGIN_INFO'],
     },
+    'LinkedIn': {
+      urls: ['https://www.linkedin.com', 'https://linkedin.com'],
+      names: ['li_at', 'JSESSIONID'],
+    },
   };
 
   const results = {};
@@ -184,6 +188,7 @@ function normalizePlatform(platform) {
   if (p === 'instagram') return 'instagram';
   if (p === 'facebook') return 'facebook';
   if (p === 'youtube') return 'youtube';
+  if (p === 'linkedin') return 'linkedin';
   return p;
 }
 
@@ -210,6 +215,8 @@ function buildProfileURL(platform, username) {
         return `https://www.youtube.com/channel/${encoded}`;
       }
       return `https://www.youtube.com/@${encoded}`;
+    case 'linkedin':
+      return `https://www.linkedin.com/in/${encoded}/`;
     default:
       return null;
   }

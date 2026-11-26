@@ -12,6 +12,7 @@
       case 'instagram': return scrapeInstagram();
       case 'facebook': return scrapeFacebook();
       case 'youtube': return scrapeYouTube();
+      case 'linkedin': return scrapeLinkedIn();
       default: return { error: `Unknown platform: ${platform}` };
     }
   }
@@ -162,6 +163,57 @@
         followers: subscribers || 'N/A',
         lastPosted,
         status: 'Active',
+      };
+    } catch (e) {
+      return { error: e.message };
+    }
+  }
+  function scrapeLinkedIn() {
+    try {
+      let followers = '';
+      let lastPosted = 'N/A';
+
+      const bodyText = document.body.innerText;
+
+      const followerMatch = bodyText.match(/([\d.,]+[KMB]?)\s*followers/i);
+      if (followerMatch) followers = followerMatch[1];
+
+      if (!followers) {
+        const headerEls = document.querySelectorAll('.pv-top-card--list span, .text-body-small');
+        for (const el of headerEls) {
+          const match = el.textContent.match(/([\d.,]+[KMB]?)\s*followers/i);
+          if (match) {
+            followers = match[1];
+            break;
+          }
+        }
+      }
+
+      const timeEls = document.querySelectorAll('time');
+      if (timeEls.length > 0) {
+        const dt = timeEls[0].getAttribute('datetime');
+        if (dt) lastPosted = dt;
+      }
+
+      if (lastPosted === 'N/A') {
+        const activitySpans = document.querySelectorAll('.feed-shared-actor__sub-description, .update-components-actor__sub-description');
+        for (const span of activitySpans) {
+          const text = span.textContent.trim();
+          if (text.match(/\d+[hdwm]\b|ago|hour|day|week|month|year/i)) {
+            lastPosted = text;
+            break;
+          }
+        }
+      }
+
+      const isRestricted = bodyText.includes('page not found') ||
+                            bodyText.includes('Profile Not Found') ||
+                            bodyText.includes('couldn\'t be found');
+
+      return {
+        followers: followers || 'N/A',
+        lastPosted,
+        status: isRestricted ? 'Not Found' : 'Active',
       };
     } catch (e) {
       return { error: e.message };

@@ -18,6 +18,7 @@
     "https://www.youtube.com/*",
     "https://bsky.app/*",
     "https://public.api.bsky.app/*",
+    "https://www.linkedin.com/*",
     "https://en.wikipedia.org/*",
     "https://*.house.gov/*",
     "https://*.senate.gov/*"
@@ -46,7 +47,8 @@
         "https://twitter.com/*",
         "https://www.instagram.com/*",
         "https://www.facebook.com/*",
-        "https://www.youtube.com/*"
+        "https://www.youtube.com/*",
+        "https://www.linkedin.com/*"
       ],
       "js": ["content/scraper.js"],
       "run_at": "document_idle"
