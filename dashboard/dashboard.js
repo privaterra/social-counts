@@ -431,7 +431,8 @@ async function startProcessing(resume) {
   const { results: newResults, stopped, rateLimitedPlatforms, logBuffer } = response;
 
   if (logBuffer && logBuffer.length > 0) {
-    logFileBuffer.push(...logBuffer.filter(l => !logFileBuffer.includes(l)));
+    const existing = new Set(logFileBuffer);
+    logFileBuffer.push(...logBuffer.filter(l => !existing.has(l)));
   }
 
   for (const r of newResults) {

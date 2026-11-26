@@ -193,6 +193,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   processingState.logEnabled = logEnabled;
   processingState.logBuffer = [];
   processingState.logLastSent = 0;
+  processingState._startTime = Date.now();
 
   const fullResultMap = { ...previousResultMap };
   const results = [];
@@ -240,7 +241,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       processingState.allResults = Object.values(fullResultMap);
       processedCount++;
       processingState.current = processedCount;
-      logV(`[${i + 1}/${total}] ${entry.member} (${entry.platform}) @${entry.username} -> SKIPPED (platform rate-limited)`);
+      logV(`[${i + 1}/${total}] ${entry.member} (${entry.platform}) @${entry.username.replace(/^@/, '')} -> SKIPPED (platform rate-limited)`);
 
       chrome.runtime.sendMessage({
         action: 'progressUpdate', current: processedCount, total: toProcess,
@@ -250,7 +251,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     }
 
     const entryStart = Date.now();
-    logV(`[${i + 1}/${total}] ${entry.member} (${entry.platform}) @${entry.username}`);
+    logV(`[${i + 1}/${total}] ${entry.member} (${entry.platform}) @${entry.username.replace(/^@/, '')}`);
 
     let result = { _index: i, member: entry.member, platform: entry.platform, username: entry.username };
     let isApiPlatform = false;
@@ -287,6 +288,26 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       result.lastPosted = 'Error';
       result.status = 'Error';
       logV(`  EXCEPTION: ${e.message}`);
+    }
+
+    // Retry once for scrape platforms that returned no data at all
+    if (!isApiPlatform && !result.error &&
+        (!result.followers || result.followers === 'N/A') &&
+        (!result.lastPosted || result.lastPosted === 'N/A')) {
+      logV(`  No data obtained, retrying with longer wait...`);
+      try {
+        const retryData = await scrapeProfile(platform, entry.username, { waitTime: 6000 });
+        if (!retryData.error &&
+            ((retryData.followers && retryData.followers !== 'N/A') ||
+             (retryData.lastPosted && retryData.lastPosted !== 'N/A'))) {
+          Object.assign(result, retryData);
+          logV(`  Retry succeeded: followers=${retryData.followers || 'N/A'}, lastPosted=${retryData.lastPosted || 'N/A'}`);
+        } else {
+          logV(`  Retry: still no data`);
+        }
+      } catch (e) {
+        logV(`  Retry failed: ${e.message}`);
+      }
     }
 
     if (result.error) {
@@ -359,16 +380,27 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       await new Promise(r => setTimeout(r, delay));
     }
 
-    chrome.storage.local.set({
-      resumeState: {
-        inputFileName, entryCount: total, entries,
-        resultMap: { ...fullResultMap }, timestamp: Date.now(),
-      },
-    });
+    if (processedCount % 5 === 0 || processedCount >= toProcess || stopRequested) {
+      chrome.storage.local.set({
+        resumeState: {
+          inputFileName, entryCount: total, entries,
+          resultMap: { ...fullResultMap }, timestamp: Date.now(),
+        },
+      });
+    }
   }
 
+  const okCount = results.filter(r => r.processStatus === 'ok').length;
+  const errCount = results.filter(r => r.processStatus === 'error').length;
+  const skipCount = results.filter(r => r.processStatus === 'skipped').length;
+  const naCount = results.filter(r => r.processStatus === 'not_obtained').length;
+  const elapsed = Date.now() - processingState._startTime;
+  const elapsedMin = Math.floor(elapsed / 60000);
+  const elapsedSec = Math.round((elapsed % 60000) / 1000);
+
   logV('=== Processing Complete ===');
-  logV(`Processed: ${processedCount}/${toProcess}, Stopped: ${stopped}`);
+  logV(`Processed: ${processedCount}/${toProcess} | OK: ${okCount} | Errors: ${errCount} | Skipped: ${skipCount} | Not obtained: ${naCount}`);
+  logV(`Stopped: ${stopped} | Elapsed: ${elapsedMin}m ${elapsedSec}s`);
   if (rateLimitedPlatforms.size > 0) {
     logV(`Rate-limited platforms: ${[...rateLimitedPlatforms].join(', ')}`);
   }
@@ -382,43 +414,79 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   };
 }
 
-async function scrapeProfile(platform, username) {
+async function scrapeProfile(platform, username, options = {}) {
+  const waitTime = options.waitTime || 3000;
   const url = buildProfileURL(platform, username);
   if (!url) return { error: `Cannot build URL for ${platform}: ${username}` };
 
   logV(`    Opening tab: ${url}`);
-  const tab = await chrome.tabs.create({ url, active: false });
-
-  await new Promise((resolve) => {
-    const listener = (tabId, info) => {
-      if (tabId === tab.id && info.status === 'complete') {
-        chrome.tabs.onUpdated.removeListener(listener);
-        resolve();
-      }
-    };
-    chrome.tabs.onUpdated.addListener(listener);
-  });
-
-  logV(`    Tab loaded, waiting 3s for content...`);
-  await new Promise(r => setTimeout(r, 3000));
-
-  const platformKey = normalizePlatform(platform);
-  let data;
+  let tab;
   try {
-    const response = await chrome.tabs.sendMessage(tab.id, {
-      action: 'scrape',
-      platform: platformKey,
-    });
-    data = response || { error: 'No response from content script' };
-    logV(`    Content script responded: ${JSON.stringify(data).slice(0, 200)}`);
+    tab = await chrome.tabs.create({ url, active: false });
   } catch (e) {
-    data = { error: `Scraping failed: ${e.message}` };
-    logV(`    Content script error: ${e.message}`);
+    return { error: `Failed to create tab: ${e.message}` };
   }
 
-  await chrome.tabs.remove(tab.id);
-  logV(`    Tab closed`);
-  return data;
+  try {
+    // Wait for tab to load with 20s timeout
+    await new Promise((resolve) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (!done) { done = true; chrome.tabs.onUpdated.removeListener(onUpdate); logV('    Tab load timed out (20s)'); resolve(); }
+      }, 20000);
+      const onUpdate = (tabId, info) => {
+        if (tabId === tab.id && info.status === 'complete') {
+          if (!done) { done = true; clearTimeout(timer); chrome.tabs.onUpdated.removeListener(onUpdate); resolve(); }
+        }
+      };
+      chrome.tabs.onUpdated.addListener(onUpdate);
+    });
+
+    logV(`    Tab loaded, waiting ${waitTime / 1000}s for content...`);
+    await new Promise(r => setTimeout(r, waitTime));
+
+    const platformKey = normalizePlatform(platform);
+    let data;
+    try {
+      const response = await chrome.tabs.sendMessage(tab.id, {
+        action: 'scrape',
+        platform: platformKey,
+      });
+      data = response || { error: 'No response from content script' };
+      logV(`    Content script responded: ${JSON.stringify(data).slice(0, 200)}`);
+    } catch (e) {
+      data = { error: `Scraping failed: ${e.message}` };
+      logV(`    Content script error: ${e.message}`);
+    }
+
+    // For X: if followers found but lastPosted missing, scroll to trigger lazy-loaded tweets
+    if (platformKey === 'x' && !data.error &&
+        data.followers && data.followers !== 'N/A' &&
+        (!data.lastPosted || data.lastPosted === 'N/A')) {
+      logV(`    lastPosted missing, scrolling and retrying...`);
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: () => window.scrollBy(0, 800),
+        });
+        await new Promise(r => setTimeout(r, 2000));
+        const retry = await chrome.tabs.sendMessage(tab.id, { action: 'scrape', platform: 'x' });
+        if (retry?.lastPosted && retry.lastPosted !== 'N/A') {
+          data.lastPosted = retry.lastPosted;
+          logV(`    Scroll retry got lastPosted: ${data.lastPosted}`);
+        } else {
+          logV(`    Scroll retry: lastPosted still N/A`);
+        }
+      } catch (e) {
+        logV(`    Scroll retry error: ${e.message}`);
+      }
+    }
+
+    return data;
+  } finally {
+    try { await chrome.tabs.remove(tab.id); } catch {}
+    logV(`    Tab closed`);
+  }
 }
 
 function normalizePlatform(platform) {
