@@ -22,6 +22,11 @@ async function init() {
   $('#bsky-handle').value = settings.blueskyHandle;
   $('#bsky-password').value = settings.blueskyAppPassword;
 
+  $('#throttle-enabled').checked = settings.throttleEnabled !== false;
+  $('#throttle-scrape').value = settings.throttleDelayScrape ?? 5;
+  $('#throttle-api').value = settings.throttleDelayApi ?? 1;
+  updateThrottleVisibility();
+
   if (settings.blueskyHandle) {
     updateBlueskyStatus(true);
   } else {
@@ -45,6 +50,9 @@ function bindEvents() {
   $('#btn-start').addEventListener('click', startProcessing);
   $('#btn-download').addEventListener('click', downloadResults);
   $('#btn-restart').addEventListener('click', restart);
+
+  $('#throttle-enabled').addEventListener('change', updateThrottleVisibility);
+  $('#btn-save-throttle').addEventListener('click', saveThrottleSettings);
 
   $('#input-file-picker').addEventListener('change', (e) => {
     const file = e.target.files[0];
@@ -157,6 +165,23 @@ async function saveInputDefault() {
     await saveSetting('defaultInputFileName', name);
     showTempMsg('Input default saved.', 'success');
   }
+}
+
+function updateThrottleVisibility() {
+  const settings = $('#throttle-settings');
+  settings.style.display = $('#throttle-enabled').checked ? '' : 'none';
+}
+
+async function saveThrottleSettings() {
+  const enabled = $('#throttle-enabled').checked;
+  const scrapeDelay = parseInt($('#throttle-scrape').value, 10) || 5;
+  const apiDelay = parseInt($('#throttle-api').value, 10) || 1;
+
+  await saveSetting('throttleEnabled', enabled);
+  await saveSetting('throttleDelayScrape', scrapeDelay);
+  await saveSetting('throttleDelayApi', apiDelay);
+
+  showTempMsg('Throttle settings saved.', 'success');
 }
 
 async function saveOutputDefault() {

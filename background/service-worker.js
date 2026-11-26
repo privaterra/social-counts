@@ -28,24 +28,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 async function checkLoginStatus() {
   const platforms = {
-    'X / Twitter': { url: '.x.com', names: ['auth_token', 'ct0'] },
-    'Instagram': { url: '.instagram.com', names: ['sessionid', 'ds_user_id'] },
-    'Facebook': { url: '.facebook.com', names: ['c_user', 'xs'] },
-    'YouTube / Google': { url: '.youtube.com', names: ['SID', 'SSID'] },
+    'X / Twitter': {
+      urls: ['https://x.com', 'https://twitter.com', 'https://www.x.com'],
+      names: ['auth_token', 'ct0'],
+    },
+    'Instagram': {
+      urls: ['https://www.instagram.com', 'https://instagram.com'],
+      names: ['sessionid', 'ds_user_id'],
+    },
+    'Facebook': {
+      urls: ['https://www.facebook.com', 'https://facebook.com'],
+      names: ['c_user', 'xs'],
+    },
+    'YouTube / Google': {
+      urls: ['https://www.youtube.com', 'https://accounts.google.com', 'https://youtube.com'],
+      names: ['SID', 'SSID', 'LOGIN_INFO'],
+    },
   };
 
   const results = {};
   for (const [name, config] of Object.entries(platforms)) {
     let loggedIn = false;
-    for (const cookieName of config.names) {
-      try {
-        const cookie = await chrome.cookies.get({ url: `https://${config.url.replace(/^\./, 'www.')}`, name: cookieName });
-        if (cookie && cookie.value) {
-          loggedIn = true;
-          break;
+    outer:
+    for (const url of config.urls) {
+      for (const cookieName of config.names) {
+        try {
+          const cookie = await chrome.cookies.get({ url, name: cookieName });
+          if (cookie && cookie.value) {
+            loggedIn = true;
+            break outer;
+          }
+        } catch {
+          // Cookie access may fail silently
         }
-      } catch {
-        // Cookie access may fail silently
       }
     }
     results[name] = loggedIn;
@@ -54,23 +69,44 @@ async function checkLoginStatus() {
   return results;
 }
 
+function normalizeCount(raw) {
+  if (raw == null || raw === 'N/A' || raw === 'Error' || raw === '') return raw;
+  const str = String(raw).trim().replace(/,/g, '');
+  const match = str.match(/^([\d.]+)\s*([KkMmBb]?)$/);
+  if (!match) return raw;
+  const num = parseFloat(match[1]);
+  if (isNaN(num)) return raw;
+  const suffix = match[2].toUpperCase();
+  const multipliers = { '': 1, 'K': 1_000, 'M': 1_000_000, 'B': 1_000_000_000 };
+  const multiplier = multipliers[suffix];
+  if (multiplier == null) return raw;
+  return String(Math.round(num * multiplier));
+}
+
 async function processEntries(entries, settings) {
   const results = [];
   const total = entries.length;
+  const throttle = settings.throttleEnabled !== false;
+  const delayScrape = (settings.throttleDelayScrape ?? 5) * 1000;
+  const delayApi = (settings.throttleDelayApi ?? 1) * 1000;
 
   for (let i = 0; i < total; i++) {
     const entry = entries[i];
     const platform = entry.platform.toLowerCase();
     let result = { member: entry.member, platform: entry.platform, username: entry.username };
+    let isApiPlatform = false;
 
     try {
       if (platform === 'bluesky') {
+        isApiPlatform = true;
         const data = await fetchBlueskyProfile(entry.username, settings.blueskyAppPassword, settings.blueskyHandle);
         Object.assign(result, data);
       } else if (platform === 'wikipedia') {
+        isApiPlatform = true;
         const data = await checkWikipedia(entry.username);
         Object.assign(result, data);
       } else if (platform === 'website') {
+        isApiPlatform = true;
         const data = await checkWebsite(entry.username);
         Object.assign(result, data);
       } else {
@@ -84,6 +120,10 @@ async function processEntries(entries, settings) {
       result.status = 'Error';
     }
 
+    if (result.followers) result.followers = normalizeCount(result.followers);
+    if (result.following) result.following = normalizeCount(result.following);
+    if (result.likes) result.likes = normalizeCount(result.likes);
+
     result.checkedAt = new Date().toISOString();
     results.push(result);
 
@@ -93,6 +133,11 @@ async function processEntries(entries, settings) {
       total,
       entry: result,
     }).catch(() => {});
+
+    if (throttle && i < total - 1) {
+      const delay = isApiPlatform ? delayApi : delayScrape;
+      await new Promise(r => setTimeout(r, delay));
+    }
   }
 
   return results;

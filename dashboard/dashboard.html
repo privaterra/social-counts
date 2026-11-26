@@ -70,6 +70,36 @@
         <button id="btn-save-bsky" class="btn btn-secondary">Save Bluesky Credentials</button>
       </section>
 
+      <!-- Throttling -->
+      <section class="card">
+        <h2>Rate Limiting</h2>
+        <p class="hint">Add delays between requests to respect platform rate limits and reduce the chance of being blocked.</p>
+        <div class="form-row">
+          <label class="toggle-row">
+            <input type="checkbox" id="throttle-enabled" checked>
+            <span class="toggle-switch"></span>
+            <span>Enable throttling</span>
+          </label>
+        </div>
+        <div id="throttle-settings">
+          <div class="form-row">
+            <label for="throttle-scrape">Delay between scraped pages (X, Instagram, Facebook, YouTube)</label>
+            <div class="input-group">
+              <input type="number" id="throttle-scrape" min="1" max="60" value="5" class="input-narrow">
+              <span class="input-suffix">seconds</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="throttle-api">Delay between API calls (Bluesky, Wikipedia, Website)</label>
+            <div class="input-group">
+              <input type="number" id="throttle-api" min="0" max="30" value="1" class="input-narrow">
+              <span class="input-suffix">seconds</span>
+            </div>
+          </div>
+        </div>
+        <button id="btn-save-throttle" class="btn btn-secondary btn-sm">Save Settings</button>
+      </section>
+
       <!-- File Settings -->
       <section class="card">
         <h2>Input &amp; Output Files</h2>
@@ -96,12 +126,13 @@
         <div class="file-section">
           <h3>Output File</h3>
           <div class="form-row">
-            <label for="output-file-name">Output filename</label>
+            <label for="output-file-name">Filename</label>
             <div class="input-group">
               <input type="text" id="output-file-name" placeholder="social-counts-output.csv">
               <button id="btn-save-output-default" class="btn btn-secondary btn-sm" title="Save as default">Save Default</button>
             </div>
           </div>
+          <p class="hint">When you download results, Chrome's Save As dialog will open so you can choose the folder and confirm the filename.</p>
         </div>
       </section>
 
