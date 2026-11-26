@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Social Counts</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+
+  <!-- Welcome Screen -->
+  <div id="welcome-screen" class="screen active">
+    <div class="container">
+      <div class="logo">SC</div>
+      <h1>Social Counts</h1>
+      <p class="subtitle">Gather follower counts and status for social media accounts from a CSV file.</p>
+      <button id="btn-get-started" class="btn btn-primary btn-lg">Get Started</button>
+    </div>
+  </div>
+
+  <!-- Options Screen -->
+  <div id="options-screen" class="screen">
+    <div class="container wide">
+      <header>
+        <h1>Social Counts <span class="badge">Options</span></h1>
+      </header>
+
+      <!-- Login Status -->
+      <section class="card">
+        <h2>Login Status</h2>
+        <p class="hint">Shows whether you are currently logged into each platform in this browser.</p>
+        <div id="login-status" class="status-grid">
+          <div class="status-item" data-platform="X / Twitter">
+            <span class="platform-name">X / Twitter</span>
+            <span class="status-badge checking">Checking...</span>
+          </div>
+          <div class="status-item" data-platform="Instagram">
+            <span class="platform-name">Instagram</span>
+            <span class="status-badge checking">Checking...</span>
+          </div>
+          <div class="status-item" data-platform="Facebook">
+            <span class="platform-name">Facebook</span>
+            <span class="status-badge checking">Checking...</span>
+          </div>
+          <div class="status-item" data-platform="YouTube / Google">
+            <span class="platform-name">YouTube / Google</span>
+            <span class="status-badge checking">Checking...</span>
+          </div>
+          <div class="status-item" data-platform="Bluesky">
+            <span class="platform-name">Bluesky</span>
+            <span class="status-badge" id="bluesky-api-status">See below</span>
+          </div>
+        </div>
+        <button id="btn-refresh-login" class="btn btn-secondary btn-sm">Refresh Status</button>
+      </section>
+
+      <!-- Bluesky API -->
+      <section class="card">
+        <h2>Bluesky API Credentials</h2>
+        <p class="hint">Bluesky public API is used for profile lookups. Credentials are optional but improve reliability.</p>
+        <div id="bluesky-status-msg" class="msg"></div>
+        <div class="form-row">
+          <label for="bsky-handle">Handle</label>
+          <input type="text" id="bsky-handle" placeholder="e.g. yourhandle.bsky.social">
+        </div>
+        <div class="form-row">
+          <label for="bsky-password">App Password</label>
+          <input type="password" id="bsky-password" placeholder="App password (not your main password)">
+        </div>
+        <button id="btn-save-bsky" class="btn btn-secondary">Save Bluesky Credentials</button>
+      </section>
+
+      <!-- File Settings -->
+      <section class="card">
+        <h2>Input &amp; Output Files</h2>
+
+        <div class="file-section">
+          <h3>Input File</h3>
+          <div class="form-row">
+            <label for="input-file-name">Default filename</label>
+            <div class="input-group">
+              <input type="text" id="input-file-name" readonly>
+              <button id="btn-save-input-default" class="btn btn-secondary btn-sm" title="Save as default">Save Default</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Select CSV file</label>
+            <div class="input-group">
+              <input type="file" id="input-file-picker" accept=".csv,text/csv">
+              <button id="btn-check-file" class="btn btn-secondary btn-sm">Check</button>
+            </div>
+          </div>
+          <div id="file-validation-msg" class="msg"></div>
+        </div>
+
+        <div class="file-section">
+          <h3>Output File</h3>
+          <div class="form-row">
+            <label for="output-file-name">Output filename</label>
+            <div class="input-group">
+              <input type="text" id="output-file-name" placeholder="social-counts-output.csv">
+              <button id="btn-save-output-default" class="btn btn-secondary btn-sm" title="Save as default">Save Default</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Start Button -->
+      <section class="card" id="start-section" style="display:none;">
+        <button id="btn-start" class="btn btn-primary btn-lg btn-block">Start Processing</button>
+      </section>
+
+      <!-- Progress -->
+      <section class="card" id="progress-section" style="display:none;">
+        <h2>Processing Status</h2>
+        <div class="progress-info">
+          <div class="progress-stats">
+            <span id="progress-count">0 / 0</span>
+            <span id="progress-percent">0%</span>
+            <span id="progress-eta">ETA: --</span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+          </div>
+        </div>
+        <div id="progress-log" class="log"></div>
+      </section>
+
+      <!-- Results -->
+      <section class="card" id="results-section" style="display:none;">
+        <h2>Results</h2>
+        <div class="results-actions">
+          <button id="btn-download" class="btn btn-primary">Download CSV</button>
+          <button id="btn-restart" class="btn btn-secondary">Process Another File</button>
+        </div>
+        <div id="results-table-container"></div>
+      </section>
+
+    </div>
+  </div>
+
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
