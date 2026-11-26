@@ -8,6 +8,8 @@ let startTime = null;
 let resultMap = {};
 let isResuming = false;
 let resumeSkipIndices = [];
+let logFileBuffer = [];
+let logEnabled = false;
 
 const $ = (sel) => document.querySelector(sel);
 const show = (el) => { el.style.display = ''; };
@@ -17,6 +19,14 @@ const PLATFORM_DELAY_KEYS = [
   'x', 'instagram', 'facebook', 'youtube', 'linkedin',
   'bluesky', 'wikipedia', 'website',
 ];
+
+const STATUS_ICONS = {
+  success: '✓',
+  error: '✗',
+  skipped: '⏭',
+  warning: '⚠',
+  notice: 'ℹ',
+};
 
 document.addEventListener('DOMContentLoaded', async () => {
   await init();
@@ -40,10 +50,31 @@ async function init() {
 
   $('#resume-enabled').checked = settings.resumeEnabled !== false;
 
+  $('#log-enabled').checked = settings.logEnabled === true;
+  $('#log-file-name').value = settings.logFileName || 'social-counts-log.txt';
+  logEnabled = settings.logEnabled === true;
+  updateLogVisibility();
+
   if (settings.blueskyHandle) {
     updateBlueskyStatus(true);
   } else {
     updateBlueskyStatus(false);
+  }
+
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('action') === 'resume') {
+    $('#welcome-screen').classList.remove('active');
+    $('#options-screen').classList.add('active');
+
+    const data = await chrome.storage.local.get('resumeState');
+    const state = data.resumeState;
+    if (state && state.entries && state.entries.length) {
+      parsedEntries = state.entries;
+      resultMap = state.resultMap || {};
+      $('#input-file-name').value = state.inputFileName || '';
+      startProcessing(true);
+      return;
+    }
   }
 
   checkLogins();
@@ -74,6 +105,10 @@ function bindEvents() {
 
   $('#resume-enabled').addEventListener('change', handleResumeToggle);
 
+  $('#log-enabled').addEventListener('change', handleLogToggle);
+  $('#btn-save-log-default').addEventListener('click', saveLogDefault);
+  $('#btn-download-log').addEventListener('click', downloadLog);
+
   $('#input-file-picker').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -84,6 +119,9 @@ function bindEvents() {
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.action === 'progressUpdate') {
+      if (message.logLines && message.logLines.length > 0) {
+        logFileBuffer.push(...message.logLines);
+      }
       if (message.isNotice) {
         addLog(message.entry.status, 'notice');
         return;
@@ -224,6 +262,17 @@ function formatTimeAgo(timestamp) {
   return `${days}d ago`;
 }
 
+function formatETA(ms) {
+  const totalMin = Math.ceil(ms / 60000);
+  if (totalMin < 60) return `~${totalMin}m`;
+  const hours = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  if (hours < 24) return `~${hours}h ${mins}m`;
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return `~${days}d ${remHours}h`;
+}
+
 async function startFresh() {
   await chrome.storage.local.remove('resumeState');
   hide($('#resume-section'));
@@ -252,6 +301,25 @@ async function saveInputDefault() {
 function updateThrottleVisibility() {
   const settings = $('#throttle-settings');
   settings.style.display = $('#throttle-enabled').checked ? '' : 'none';
+}
+
+function updateLogVisibility() {
+  const settings = $('#log-settings');
+  settings.style.display = $('#log-enabled').checked ? '' : 'none';
+}
+
+async function handleLogToggle() {
+  logEnabled = $('#log-enabled').checked;
+  await saveSetting('logEnabled', logEnabled);
+  updateLogVisibility();
+}
+
+async function saveLogDefault() {
+  const name = $('#log-file-name').value.trim();
+  if (name) {
+    await saveSetting('logFileName', name);
+    showTempMsg('Log filename default saved.', 'success');
+  }
 }
 
 async function saveThrottleSettings() {
@@ -309,9 +377,11 @@ async function startProcessing(resume) {
   logEl.replaceChildren();
 
   startTime = Date.now();
+  logFileBuffer = [];
   resultMap = {};
   resumeSkipIndices = [];
   isResuming = resume;
+  logEnabled = $('#log-enabled').checked;
 
   if (resume) {
     const data = await chrome.storage.local.get('resumeState');
@@ -332,6 +402,7 @@ async function startProcessing(resume) {
 
   show($('#partial-download-row'));
   show($('#btn-stop'));
+  if (logEnabled) show($('#btn-download-log'));
   const partialBtn = $('#btn-download-partial');
   const toProcess = parsedEntries.length - resumeSkipIndices.length;
   partialBtn.textContent = `Download Partial (0/${toProcess})`;
@@ -349,12 +420,19 @@ async function startProcessing(resume) {
     entries: parsedEntries,
     settings,
     skipIndices: resumeSkipIndices,
+    inputFileName: $('#input-file-name').value,
+    previousResultMap: resultMap,
+    logEnabled,
   });
 
   hide($('#btn-stop'));
   hide($('#partial-download-row'));
 
-  const { results: newResults, stopped, rateLimitedPlatforms } = response;
+  const { results: newResults, stopped, rateLimitedPlatforms, logBuffer } = response;
+
+  if (logBuffer && logBuffer.length > 0) {
+    logFileBuffer.push(...logBuffer.filter(l => !logFileBuffer.includes(l)));
+  }
 
   for (const r of newResults) {
     if (r._index != null) resultMap[r._index] = r;
@@ -383,6 +461,11 @@ async function startProcessing(resume) {
         saveResumeState();
       }
     }
+  }
+
+  if (logEnabled && logFileBuffer.length > 0) {
+    show($('#btn-download-log'));
+    autoDownloadLog();
   }
 
   showResults(processingResults);
@@ -416,8 +499,7 @@ function updateProgress(current, total, entry) {
   const elapsed = Date.now() - startTime;
   const avgTime = elapsed / current;
   const remaining = avgTime * (total - current);
-  const etaMin = Math.ceil(remaining / 60000);
-  $('#progress-eta').textContent = current < total ? `ETA: ~${etaMin}m` : 'Done';
+  $('#progress-eta').textContent = current < total ? `ETA: ${formatETA(remaining)}` : 'Done';
 
   let logType = 'success';
   let detail = `Followers: ${entry.followers || 'N/A'}`;
@@ -451,6 +533,7 @@ function saveResumeState() {
     resumeState: {
       inputFileName: $('#input-file-name').value,
       entryCount: parsedEntries.length,
+      entries: parsedEntries,
       resultMap: { ...resultMap },
       timestamp: Date.now(),
     },
@@ -461,9 +544,38 @@ function addLog(text, type = '') {
   const logEl = $('#progress-log');
   const div = document.createElement('div');
   div.className = `log-entry ${type}`;
-  div.textContent = text;
+
+  const icon = STATUS_ICONS[type];
+  if (icon) {
+    const span = document.createElement('span');
+    span.className = 'status-icon';
+    span.textContent = icon;
+    div.appendChild(span);
+    div.appendChild(document.createTextNode(text));
+  } else {
+    div.textContent = text;
+  }
+
   logEl.appendChild(div);
   logEl.scrollTop = logEl.scrollHeight;
+}
+
+function downloadLog() {
+  if (logFileBuffer.length === 0) return;
+  const text = logFileBuffer.join('\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const filename = $('#log-file-name').value.trim() || 'social-counts-log.txt';
+  chrome.downloads.download({ url, filename, saveAs: true });
+}
+
+function autoDownloadLog() {
+  if (logFileBuffer.length === 0) return;
+  const text = logFileBuffer.join('\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const filename = $('#log-file-name').value.trim() || 'social-counts-log.txt';
+  chrome.downloads.download({ url, filename, saveAs: true });
 }
 
 function showResults(results) {
@@ -537,6 +649,7 @@ function restart() {
   hide($('#results-section'));
   hide($('#start-section'));
   hide($('#resume-section'));
+  hide($('#btn-download-log'));
   resetValidation();
   $('#input-file-picker').value = '';
   processingResults = [];
@@ -545,4 +658,5 @@ function restart() {
   resultMap = {};
   isResuming = false;
   resumeSkipIndices = [];
+  logFileBuffer = [];
 }

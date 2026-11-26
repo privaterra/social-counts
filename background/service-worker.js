@@ -1,18 +1,53 @@
+import { toCSV } from '../lib/csv.js';
+
 let stopRequested = false;
 
-chrome.action.onClicked.addListener(() => {
-  chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/dashboard.html') });
-});
+const processingState = {
+  active: false,
+  current: 0,
+  toProcess: 0,
+  allResults: [],
+  logEnabled: false,
+  logBuffer: [],
+  logLastSent: 0,
+};
+
+function logV(msg) {
+  if (!processingState.logEnabled) return;
+  processingState.logBuffer.push(`[${new Date().toISOString()}] ${msg}`);
+}
+
+function drainLogLines() {
+  const lines = processingState.logBuffer.slice(processingState.logLastSent);
+  processingState.logLastSent = processingState.logBuffer.length;
+  return lines;
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'processEntries') {
     stopRequested = false;
-    processEntries(message.entries, message.settings, message.skipIndices || []).then(sendResponse);
+    processEntries(
+      message.entries, message.settings, message.skipIndices || [],
+      message.inputFileName || '', message.previousResultMap || {},
+      message.logEnabled || false,
+    ).then(sendResponse);
     return true;
   }
   if (message.action === 'stopProcessing') {
     stopRequested = true;
     sendResponse({ stopped: true });
+    return true;
+  }
+  if (message.action === 'getProcessingStatus') {
+    getProcessingStatus().then(sendResponse);
+    return true;
+  }
+  if (message.action === 'downloadCurrentResults') {
+    downloadCurrentResults().then(sendResponse);
+    return true;
+  }
+  if (message.action === 'getLog') {
+    sendResponse({ log: processingState.logBuffer.slice() });
     return true;
   }
   if (message.action === 'checkLoginStatus') {
@@ -33,6 +68,60 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   return false;
 });
+
+async function getProcessingStatus() {
+  const data = await chrome.storage.local.get('resumeState');
+  return {
+    active: processingState.active,
+    current: processingState.current,
+    total: processingState.toProcess,
+    hasResults: processingState.allResults.length > 0,
+    hasResumeData: !!data.resumeState,
+    resumeInfo: data.resumeState ? {
+      completed: Object.values(data.resumeState.resultMap).filter(r => r.processStatus === 'ok').length,
+      total: data.resumeState.entryCount,
+      timestamp: data.resumeState.timestamp,
+    } : null,
+  };
+}
+
+async function downloadCurrentResults() {
+  let results = processingState.allResults;
+  if (results.length === 0) {
+    const data = await chrome.storage.local.get('partialResults');
+    results = data.partialResults || [];
+  }
+  if (results.length === 0) {
+    const data = await chrome.storage.local.get('resumeState');
+    if (data.resumeState?.resultMap) {
+      results = Object.values(data.resumeState.resultMap);
+    }
+  }
+  if (results.length === 0) return { success: false, reason: 'No results available' };
+
+  const headers = ['Member', 'Platform', 'Username', 'Followers', 'Last Updated', 'Status', 'Process Status', 'Checked At'];
+  const rows = results.map(r => ({
+    'Member': r.member || '',
+    'Platform': r.platform || '',
+    'Username': r.username || '',
+    'Followers': r.followers || 'N/A',
+    'Last Updated': r.lastPosted || 'N/A',
+    'Status': r.status || r.error || 'N/A',
+    'Process Status': r.processStatus || 'N/A',
+    'Checked At': r.checkedAt || '',
+  }));
+
+  const csv = toCSV(headers, rows);
+  const dataUrl = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  const settings = await chrome.storage.local.get({ defaultOutputFileName: 'social-counts-output.csv' });
+
+  chrome.downloads.download({
+    url: dataUrl,
+    filename: settings.defaultOutputFileName,
+    saveAs: true,
+  });
+  return { success: true };
+}
 
 async function checkLoginStatus() {
   const platforms = {
@@ -77,7 +166,6 @@ async function checkLoginStatus() {
     }
     results[name] = loggedIn;
   }
-
   return results;
 }
 
@@ -100,7 +188,13 @@ const DEFAULT_PLATFORM_DELAYS = {
   bluesky: 1, wikipedia: 1, website: 1,
 };
 
-async function processEntries(entries, settings, skipIndices) {
+async function processEntries(entries, settings, skipIndices, inputFileName, previousResultMap, logEnabled) {
+  processingState.active = true;
+  processingState.logEnabled = logEnabled;
+  processingState.logBuffer = [];
+  processingState.logLastSent = 0;
+
+  const fullResultMap = { ...previousResultMap };
   const results = [];
   const total = entries.length;
   const throttle = settings.throttleEnabled !== false;
@@ -113,9 +207,20 @@ async function processEntries(entries, settings, skipIndices) {
   const toProcess = total - skipSet.size;
   let stopped = false;
 
+  processingState.current = 0;
+  processingState.toProcess = toProcess;
+  processingState.allResults = Object.values(previousResultMap);
+
+  logV('=== Processing Started ===');
+  logV(`Total entries: ${total}, To process: ${toProcess}, Skipping: ${skipSet.size}`);
+  logV(`Throttling: ${throttle ? 'enabled' : 'disabled'}`);
+  if (throttle) logV(`Platform delays: ${JSON.stringify(platformDelays)}`);
+  logV(`Input file: ${inputFileName}`);
+
   for (let i = 0; i < total; i++) {
     if (stopRequested) {
       stopped = true;
+      logV(`--- Stopped by user at entry ${i + 1}/${total} ---`);
       break;
     }
 
@@ -126,27 +231,26 @@ async function processEntries(entries, settings, skipIndices) {
 
     if (rateLimitedPlatforms.has(platform)) {
       const result = {
-        _index: i,
-        member: entry.member,
-        platform: entry.platform,
-        username: entry.username,
-        followers: 'N/A',
-        lastPosted: 'N/A',
-        status: 'Skipped (Rate Limited)',
-        processStatus: 'skipped',
-        checkedAt: new Date().toISOString(),
+        _index: i, member: entry.member, platform: entry.platform, username: entry.username,
+        followers: 'N/A', lastPosted: 'N/A', status: 'Skipped (Rate Limited)',
+        processStatus: 'skipped', checkedAt: new Date().toISOString(),
       };
       results.push(result);
+      fullResultMap[i] = result;
+      processingState.allResults = Object.values(fullResultMap);
       processedCount++;
+      processingState.current = processedCount;
+      logV(`[${i + 1}/${total}] ${entry.member} (${entry.platform}) @${entry.username} -> SKIPPED (platform rate-limited)`);
+
       chrome.runtime.sendMessage({
-        action: 'progressUpdate',
-        current: processedCount,
-        total: toProcess,
-        entry: result,
-        resultsSoFar: results.slice(),
+        action: 'progressUpdate', current: processedCount, total: toProcess,
+        entry: result, resultsSoFar: results.slice(), logLines: drainLogLines(),
       }).catch(() => {});
       continue;
     }
+
+    const entryStart = Date.now();
+    logV(`[${i + 1}/${total}] ${entry.member} (${entry.platform}) @${entry.username}`);
 
     let result = { _index: i, member: entry.member, platform: entry.platform, username: entry.username };
     let isApiPlatform = false;
@@ -154,52 +258,61 @@ async function processEntries(entries, settings, skipIndices) {
     try {
       if (platform === 'bluesky') {
         isApiPlatform = true;
+        logV(`  -> Bluesky API: ${entry.username}`);
         const data = await fetchBlueskyProfile(entry.username, settings.blueskyAppPassword, settings.blueskyHandle);
         Object.assign(result, data);
+        logV(`  <- followers=${data.followers || 'N/A'}, error=${data.error || 'none'}`);
       } else if (platform === 'wikipedia') {
         isApiPlatform = true;
+        logV(`  -> Wikipedia API: ${entry.username}`);
         const data = await checkWikipedia(entry.username);
         Object.assign(result, data);
+        logV(`  <- status=${data.status}, lastRevision=${data.lastPosted || 'N/A'}`);
       } else if (platform === 'website') {
         isApiPlatform = true;
+        logV(`  -> Website: ${entry.username}`);
         const data = await checkWebsite(entry.username);
         Object.assign(result, data);
+        logV(`  <- status=${data.status}`);
       } else {
+        const url = buildProfileURL(platform, entry.username);
+        logV(`  -> Scrape ${platform}: ${url}`);
         const data = await scrapeProfile(platform, entry.username);
         Object.assign(result, data);
+        logV(`  <- followers=${data.followers || 'N/A'}, lastPosted=${data.lastPosted || 'N/A'}, error=${data.error || 'none'}`);
       }
     } catch (e) {
       result.error = e.message;
       result.followers = 'Error';
       result.lastPosted = 'Error';
       result.status = 'Error';
+      logV(`  EXCEPTION: ${e.message}`);
     }
 
     if (result.error) {
       result.processStatus = 'error';
       platformFailures[platform] = (platformFailures[platform] || 0) + 1;
+      logV(`  Status: ERROR (${platform} failures: ${platformFailures[platform]})`);
 
       if (platformFailures[platform] >= 2 && !platformThrottleMultiplier[platform]) {
         platformThrottleMultiplier[platform] = 2;
+        logV(`  Rate limiting suspected on ${entry.platform} - doubling delay`);
         chrome.runtime.sendMessage({
-          action: 'progressUpdate',
-          current: processedCount,
-          total: toProcess,
+          action: 'progressUpdate', current: processedCount, total: toProcess,
           entry: { member: '---', platform: entry.platform, username: '---',
             status: `Rate limiting detected on ${entry.platform} - increasing delay` },
-          isNotice: true,
+          isNotice: true, logLines: drainLogLines(),
         }).catch(() => {});
       }
 
       if (platformFailures[platform] >= 4) {
         rateLimitedPlatforms.add(platform);
+        logV(`  ${entry.platform} flagged as RATE-LIMITED after ${platformFailures[platform]} failures`);
         chrome.runtime.sendMessage({
-          action: 'progressUpdate',
-          current: processedCount,
-          total: toProcess,
+          action: 'progressUpdate', current: processedCount, total: toProcess,
           entry: { member: '---', platform: entry.platform, username: '---',
             status: `${entry.platform} flagged as rate-limited - skipping remaining entries` },
-          isNotice: true,
+          isNotice: true, logLines: drainLogLines(),
         }).catch(() => {});
       }
     } else if ((!result.followers || result.followers === 'N/A') &&
@@ -207,13 +320,16 @@ async function processEntries(entries, settings, skipIndices) {
                !isApiPlatform) {
       result.processStatus = 'not_obtained';
       platformFailures[platform] = (platformFailures[platform] || 0) + 1;
+      logV(`  Status: NOT_OBTAINED (${platform} failures: ${platformFailures[platform]})`);
       if (platformFailures[platform] >= 4) {
         rateLimitedPlatforms.add(platform);
+        logV(`  ${entry.platform} flagged as RATE-LIMITED`);
       }
     } else {
       result.processStatus = 'ok';
       platformFailures[platform] = 0;
       delete platformThrottleMultiplier[platform];
+      logV(`  Status: OK`);
     }
 
     if (result.followers) result.followers = normalizeCount(result.followers);
@@ -222,30 +338,55 @@ async function processEntries(entries, settings, skipIndices) {
 
     result.checkedAt = new Date().toISOString();
     results.push(result);
+    fullResultMap[i] = result;
+    processingState.allResults = Object.values(fullResultMap);
     processedCount++;
+    processingState.current = processedCount;
+
+    const elapsed = Date.now() - entryStart;
+    logV(`  Completed in ${elapsed}ms`);
 
     chrome.runtime.sendMessage({
-      action: 'progressUpdate',
-      current: processedCount,
-      total: toProcess,
-      entry: result,
-      resultsSoFar: results.slice(),
+      action: 'progressUpdate', current: processedCount, total: toProcess,
+      entry: result, resultsSoFar: results.slice(), logLines: drainLogLines(),
     }).catch(() => {});
 
     if (throttle && processedCount < toProcess && !stopRequested) {
       const baseDelay = (platformDelays[platform] ?? (isApiPlatform ? 1 : 5)) * 1000;
       const multiplier = platformThrottleMultiplier[platform] || 1;
-      await new Promise(r => setTimeout(r, baseDelay * multiplier));
+      const delay = baseDelay * multiplier;
+      logV(`  Throttle: ${delay}ms (base=${baseDelay}ms x${multiplier})`);
+      await new Promise(r => setTimeout(r, delay));
     }
+
+    chrome.storage.local.set({
+      resumeState: {
+        inputFileName, entryCount: total, entries,
+        resultMap: { ...fullResultMap }, timestamp: Date.now(),
+      },
+    });
   }
 
-  return { results, stopped, rateLimitedPlatforms: [...rateLimitedPlatforms] };
+  logV('=== Processing Complete ===');
+  logV(`Processed: ${processedCount}/${toProcess}, Stopped: ${stopped}`);
+  if (rateLimitedPlatforms.size > 0) {
+    logV(`Rate-limited platforms: ${[...rateLimitedPlatforms].join(', ')}`);
+  }
+
+  processingState.active = false;
+
+  return {
+    results, stopped,
+    rateLimitedPlatforms: [...rateLimitedPlatforms],
+    logBuffer: processingState.logBuffer.slice(),
+  };
 }
 
 async function scrapeProfile(platform, username) {
   const url = buildProfileURL(platform, username);
   if (!url) return { error: `Cannot build URL for ${platform}: ${username}` };
 
+  logV(`    Opening tab: ${url}`);
   const tab = await chrome.tabs.create({ url, active: false });
 
   await new Promise((resolve) => {
@@ -258,6 +399,7 @@ async function scrapeProfile(platform, username) {
     chrome.tabs.onUpdated.addListener(listener);
   });
 
+  logV(`    Tab loaded, waiting 3s for content...`);
   await new Promise(r => setTimeout(r, 3000));
 
   const platformKey = normalizePlatform(platform);
@@ -268,11 +410,14 @@ async function scrapeProfile(platform, username) {
       platform: platformKey,
     });
     data = response || { error: 'No response from content script' };
+    logV(`    Content script responded: ${JSON.stringify(data).slice(0, 200)}`);
   } catch (e) {
     data = { error: `Scraping failed: ${e.message}` };
+    logV(`    Content script error: ${e.message}`);
   }
 
   await chrome.tabs.remove(tab.id);
+  logV(`    Tab closed`);
   return data;
 }
 
@@ -320,10 +465,11 @@ async function fetchBlueskyProfile(handle, appPassword, authHandle) {
   let cleanHandle = handle.replace(/^@/, '').trim();
 
   try {
-    const resp = await fetch(
-      `https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(cleanHandle)}`
-    );
+    const apiUrl = `https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(cleanHandle)}`;
+    logV(`    Bluesky API call: ${apiUrl}`);
+    const resp = await fetch(apiUrl);
     if (!resp.ok) {
+      logV(`    Bluesky API error: HTTP ${resp.status}`);
       return { error: `Bluesky API error: ${resp.status}`, followers: 'N/A', status: 'Error' };
     }
     const data = await resp.json();
@@ -336,6 +482,7 @@ async function fetchBlueskyProfile(handle, appPassword, authHandle) {
       displayName: data.displayName || '',
     };
   } catch (e) {
+    logV(`    Bluesky fetch exception: ${e.message}`);
     return { error: e.message, followers: 'N/A', status: 'Error' };
   }
 }
@@ -355,6 +502,7 @@ async function checkWikipedia(urlOrTitle) {
 
   try {
     const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=revisions&rvprop=timestamp&rvlimit=1&format=json&origin=*`;
+    logV(`    Wikipedia API call: ${apiUrl}`);
     const resp = await fetch(apiUrl);
     const data = await resp.json();
     const pages = data.query?.pages;
@@ -374,6 +522,7 @@ async function checkWikipedia(urlOrTitle) {
       status: 'Exists',
     };
   } catch (e) {
+    logV(`    Wikipedia exception: ${e.message}`);
     return { error: e.message, status: 'Error' };
   }
 }
@@ -389,27 +538,21 @@ async function checkWebsite(url) {
     return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL' };
   }
 
+  logV(`    Website HEAD: ${url}`);
   try {
     const resp = await fetch(url, { method: 'HEAD', mode: 'no-cors' });
-    return {
-      followers: 'N/A',
-      lastPosted: 'N/A',
-      status: 'Accessible',
-    };
+    return { followers: 'N/A', lastPosted: 'N/A', status: 'Accessible' };
   } catch {
     try {
+      logV(`    Website GET fallback: ${url}`);
       const resp = await fetch(url, { mode: 'no-cors' });
       return {
-        followers: 'N/A',
-        lastPosted: 'N/A',
+        followers: 'N/A', lastPosted: 'N/A',
         status: resp.ok ? 'Accessible' : `HTTP ${resp.status}`,
       };
     } catch (e) {
-      return {
-        followers: 'N/A',
-        lastPosted: 'N/A',
-        status: 'Unreachable',
-      };
+      logV(`    Website unreachable: ${e.message}`);
+      return { followers: 'N/A', lastPosted: 'N/A', status: 'Unreachable' };
     }
   }
 }

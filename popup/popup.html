@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-header">
+    <span class="logo-mini">SC</span>
+    <span class="popup-title">Social Counts</span>
+  </div>
+
+  <div id="state-processing" class="state" style="display:none;">
+    <div class="mini-progress">
+      <span id="popup-count">0 / 0</span>
+      <span id="popup-eta">--</span>
+    </div>
+    <div class="mini-bar"><div id="popup-bar"></div></div>
+    <div class="popup-actions">
+      <button id="btn-stop" class="popup-btn danger">Stop</button>
+      <button id="btn-save" class="popup-btn">Save Output</button>
+    </div>
+  </div>
+
+  <div id="state-resume" class="state" style="display:none;">
+    <p id="resume-info" class="popup-info"></p>
+    <div class="popup-actions">
+      <button id="btn-resume" class="popup-btn primary">Resume</button>
+      <button id="btn-save-resume" class="popup-btn">Save Output</button>
+    </div>
+  </div>
+
+  <div id="state-idle" class="state" style="display:none;">
+    <p class="popup-info">No active processing.</p>
+  </div>
+
+  <div class="popup-footer">
+    <a id="link-dashboard" href="#">Open Dashboard</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

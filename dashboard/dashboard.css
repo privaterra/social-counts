@@ -437,6 +437,13 @@ input[type="file"] {
 .log-entry.skipped { color: #94a3b8; }
 .log-entry.notice { color: #fbbf24; font-style: italic; }
 
+.status-icon {
+  display: inline-block;
+  width: 18px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
 /* Results */
 .results-actions {
   display: flex;

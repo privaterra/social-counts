@@ -146,6 +146,28 @@
         </div>
       </section>
 
+      <!-- Log File -->
+      <section class="card">
+        <h2>Log File</h2>
+        <p class="hint">Enable verbose logging for troubleshooting. All processing details are saved to a downloadable log file.</p>
+        <div class="form-row">
+          <label class="toggle-row">
+            <input type="checkbox" id="log-enabled">
+            <span class="toggle-switch"></span>
+            <span>Enable log file</span>
+          </label>
+        </div>
+        <div id="log-settings" style="display:none;">
+          <div class="form-row" style="margin-top:8px;">
+            <label for="log-file-name">Log filename</label>
+            <div class="input-group">
+              <input type="text" id="log-file-name" placeholder="social-counts-log.txt">
+              <button id="btn-save-log-default" class="btn btn-secondary btn-sm">Save Default</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- File Settings -->
       <section class="card">
         <h2>Input &amp; Output Files</h2>
@@ -221,6 +243,7 @@
             <span class="hint" style="margin-left: 8px;">Results are saved as each entry completes.</span>
           </div>
           <button id="btn-stop" class="btn btn-danger btn-sm" style="display:none; margin-top: 8px;">Stop Processing</button>
+          <button id="btn-download-log" class="btn btn-secondary btn-sm" style="display:none; margin-top: 8px;">Download Log</button>
         </div>
       </section>
 
