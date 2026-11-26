@@ -33,7 +33,7 @@ body {
 .screen.active { display: block; }
 
 /* Welcome */
-#welcome-screen {
+#welcome-screen.active {
   display: flex;
   align-items: center;
   justify-content: center;
