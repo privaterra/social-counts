@@ -202,7 +202,8 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   const platformDelays = settings.platformDelays || DEFAULT_PLATFORM_DELAYS;
   const skipSet = new Set(skipIndices);
   const rateLimitedPlatforms = new Set();
-  const platformFailures = {};
+  const platformErrors = {};
+  const platformNotObtained = {};
   const platformThrottleMultiplier = {};
   let processedCount = 0;
   const toProcess = total - skipSet.size;
@@ -312,10 +313,11 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
 
     if (result.error) {
       result.processStatus = 'error';
-      platformFailures[platform] = (platformFailures[platform] || 0) + 1;
-      logV(`  Status: ERROR (${platform} failures: ${platformFailures[platform]})`);
+      platformErrors[platform] = (platformErrors[platform] || 0) + 1;
+      platformNotObtained[platform] = 0;
+      logV(`  Status: ERROR (${platform} errors: ${platformErrors[platform]})`);
 
-      if (platformFailures[platform] >= 2 && !platformThrottleMultiplier[platform]) {
+      if (platformErrors[platform] >= 2 && !platformThrottleMultiplier[platform]) {
         platformThrottleMultiplier[platform] = 2;
         logV(`  Rate limiting suspected on ${entry.platform} - doubling delay`);
         chrome.runtime.sendMessage({
@@ -326,9 +328,9 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
         }).catch(() => {});
       }
 
-      if (platformFailures[platform] >= 4) {
+      if (platformErrors[platform] >= 4) {
         rateLimitedPlatforms.add(platform);
-        logV(`  ${entry.platform} flagged as RATE-LIMITED after ${platformFailures[platform]} failures`);
+        logV(`  ${entry.platform} flagged as RATE-LIMITED after ${platformErrors[platform]} consecutive errors`);
         chrome.runtime.sendMessage({
           action: 'progressUpdate', current: processedCount, total: toProcess,
           entry: { member: '---', platform: entry.platform, username: '---',
@@ -340,15 +342,22 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
                (!result.lastPosted || result.lastPosted === 'N/A') &&
                !isApiPlatform) {
       result.processStatus = 'not_obtained';
-      platformFailures[platform] = (platformFailures[platform] || 0) + 1;
-      logV(`  Status: NOT_OBTAINED (${platform} failures: ${platformFailures[platform]})`);
-      if (platformFailures[platform] >= 4) {
+      platformNotObtained[platform] = (platformNotObtained[platform] || 0) + 1;
+      logV(`  Status: NOT_OBTAINED (${platform} consecutive: ${platformNotObtained[platform]})`);
+      if (platformNotObtained[platform] >= 8) {
         rateLimitedPlatforms.add(platform);
-        logV(`  ${entry.platform} flagged as RATE-LIMITED`);
+        logV(`  ${entry.platform} flagged as RATE-LIMITED after ${platformNotObtained[platform]} consecutive not_obtained`);
+        chrome.runtime.sendMessage({
+          action: 'progressUpdate', current: processedCount, total: toProcess,
+          entry: { member: '---', platform: entry.platform, username: '---',
+            status: `${entry.platform} flagged as rate-limited - too many consecutive empty results` },
+          isNotice: true, logLines: drainLogLines(),
+        }).catch(() => {});
       }
     } else {
       result.processStatus = 'ok';
-      platformFailures[platform] = 0;
+      platformErrors[platform] = 0;
+      platformNotObtained[platform] = 0;
       delete platformThrottleMultiplier[platform];
       logV(`  Status: OK`);
     }
@@ -538,6 +547,14 @@ async function fetchBlueskyProfile(handle, appPassword, authHandle) {
     const resp = await fetch(apiUrl);
     if (!resp.ok) {
       logV(`    Bluesky API error: HTTP ${resp.status}`);
+      if (resp.status === 400 || resp.status === 404) {
+        let reason = 'Account Not Found';
+        try {
+          const errBody = await resp.json();
+          if (errBody.message?.includes('resolve handle')) reason = 'Invalid Handle';
+        } catch {}
+        return { followers: 'N/A', lastPosted: 'N/A', status: reason };
+      }
       return { error: `Bluesky API error: ${resp.status}`, followers: 'N/A', status: 'Error' };
     }
     const data = await resp.json();
