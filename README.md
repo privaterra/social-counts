@@ -1,1 +1,165 @@
-# social-counts
+# Social Counts
+
+A Google Chrome extension that obtains follower counts, last-updated dates, and status information for social media accounts listed in a CSV file.
+
+## Supported Platforms
+
+| Platform | Data Collected | Method |
+|----------|---------------|--------|
+| X / Twitter | Followers, last post date, account status | DOM scraping |
+| Instagram | Followers, privacy status | DOM scraping |
+| Facebook | Followers / likes | DOM scraping |
+| YouTube | Subscribers, last upload | DOM scraping |
+| LinkedIn | Followers | DOM scraping |
+| Bluesky | Followers, following, posts | AT Protocol API |
+| Wikipedia | Page existence, last revision | MediaWiki API |
+| Website | Accessibility (reachable or not) | HTTP HEAD request |
+
+## Installation
+
+### From Source (Developer Mode)
+
+1. **Download** this repository:
+   - Click the green **Code** button on GitHub, then **Download ZIP**, and extract it
+   - Or clone with git:
+     ```bash
+     git clone https://github.com/privaterra/social-counts.git
+     ```
+
+2. **Open Chrome** and go to `chrome://extensions/`
+
+3. **Enable Developer Mode** using the toggle in the top-right corner
+
+4. **Click "Load unpacked"** and select the `social-counts` folder (the one containing `manifest.json`)
+
+5. The **SC** icon will appear in your Chrome toolbar. If you don't see it, click the puzzle-piece icon in the toolbar and pin "Social Counts".
+
+### Verify Installation
+
+After loading the extension:
+- Click the **SC** icon in the toolbar to open the popup with quick controls
+- Click **Open Dashboard** in the popup (or navigate to the extension's dashboard page) to see the welcome screen
+- Click **Get Started** to see the options panel
+
+## Usage
+
+### 1. Extension Popup
+Click the **SC** icon in the toolbar to open a compact popup with:
+- **Stop** — Halt processing in progress and optionally save resume state
+- **Save** — Download the latest results CSV at any time
+- **Resume** — Pick up where you left off from a previous run
+- **Open Dashboard** — Navigate to the full options & processing dashboard
+
+### 2. Welcome Screen
+Open the dashboard and click **Get Started** to continue.
+
+### 3. Options Screen
+
+**Login Status** — Shows whether you're currently logged into each social media platform in Chrome. This is informational; you need to be logged in for the scraping to access profile pages that require authentication.
+
+**Bluesky API Credentials** — Optional. The extension uses Bluesky's public API, which works without credentials. Adding your handle and an [App Password](https://bsky.app/settings/app-passwords) can improve reliability for rate-limited lookups.
+
+**Rate Limiting** — Configurable per-platform delays between requests. Delays auto-increase when rate limiting is detected during processing. Each platform has an independent delay setting (e.g., 6s for X, 10s for LinkedIn, 1s for Bluesky API).
+
+**Resume** — When enabled, processing progress is saved after each entry so you can resume where you left off if stopped or interrupted.
+
+**Log File** — Enable verbose logging to capture detailed processing information for troubleshooting. Set a custom filename; the log auto-downloads when processing completes.
+
+**Input File** — Click **Choose File** to select your CSV. Click **Check** to validate it. If valid, the button turns green and **Start Processing** appears.
+
+**Output File** — Set the filename for the downloaded results CSV.
+
+### 4. Processing
+Click **Start Processing** to begin. The extension visits each account's profile page and extracts data. The progress panel shows:
+- Completion percentage and progress bar
+- Estimated time remaining in days/hours/minutes format
+- A live log with status icons for each entry (checkmark for success, error icon, skip icon, warning, etc.)
+- **Download Partial** to save results so far
+- **Stop Processing** to halt and optionally save resume state
+- **Download Log** (when logging is enabled)
+
+### 5. Results
+When finished, view the results table and click **Download CSV** to save.
+
+## CSV Format
+
+### Input File
+
+The input CSV must have these three headers (case-insensitive):
+
+```csv
+Member,Platform,Username
+Sen. Bernie Sanders (I-VT),X,@SenSanders
+Rep. Alexandria Ocasio-Cortez (D-NY-14),instagram,@aoc
+Sen. Bernie Sanders (I-VT),bluesky,@sanders.senate.gov
+Sen. Ted Cruz (R-TX),facebook,https://www.facebook.com/SenatorTedCruz
+Rep. Emilia Sykes (D-OH-13),Youtube,repemiliasykes
+Sen. Lisa Murkowski (R-AK),wikipedia,https://en.wikipedia.org/wiki/Lisa_Murkowski
+Del. Eleanor Holmes Norton (D-DC-01),website,https://norton.house.gov
+```
+
+- **Username** can be a handle (`@SenSanders`), a bare name (`repemiliasykes`), or a full URL (`https://www.facebook.com/SenatorTedCruz`)
+- **Platform** values: `X`, `twitter`, `instagram`, `facebook`, `youtube`, `linkedin`, `bluesky`, `wikipedia`, `website`
+- A sample file is included at `sample/sample-input.csv`
+
+### Output File
+
+```csv
+Member,Platform,Username,Followers,Last Updated,Status,Checked At
+```
+
+## Project Structure
+
+```
+social-counts/
+├── manifest.json              # Chrome extension manifest (v3)
+├── popup/
+│   ├── popup.html             # Extension popup UI (stop/save/resume)
+│   ├── popup.css              # Popup styles
+│   └── popup.js               # Popup logic
+├── dashboard/
+│   ├── dashboard.html         # Full-page dashboard UI
+│   ├── dashboard.css          # Styles
+│   └── dashboard.js           # Dashboard logic (ES module)
+├── background/
+│   └── service-worker.js      # Background processing, API calls, tab management
+├── content/
+│   └── scraper.js             # Content script for DOM scraping
+├── lib/
+│   ├── csv.js                 # CSV parsing, validation & generation
+│   └── storage.js             # Chrome storage helpers
+├── icons/                     # Extension icons (16, 48, 128px)
+└── sample/
+    └── sample-input.csv       # Example input file
+```
+
+## How It Works
+
+- **Scraping platforms** (X, Instagram, Facebook, YouTube, LinkedIn): The extension opens each profile in a background tab, injects a content script to extract data from the DOM, then closes the tab. Per-platform throttle delays are applied between requests, and delays auto-increase when rate limiting is detected.
+- **Bluesky**: Uses the public AT Protocol API (`app.bsky.actor.getProfile`) — no tab needed.
+- **Wikipedia**: Uses the MediaWiki API to check page existence and last revision timestamp — no tab needed.
+- **Website**: Performs an HTTP request to check accessibility — no tab needed.
+
+Processing progress is saved after each entry when resume is enabled, allowing you to stop and continue later. The extension popup provides quick access to stop, save, and resume controls without opening the full dashboard.
+
+## Permissions
+
+| Permission | Why It's Needed |
+|-----------|----------------|
+| `storage` | Save settings, default filenames, Bluesky credentials |
+| `cookies` | Detect whether you're logged into each platform |
+| `tabs` | Open social media profile pages in background tabs for scraping |
+| `scripting` | Inject content scripts into profile pages to extract data |
+| `downloads` | Save the output CSV file to your computer |
+
+## Troubleshooting
+
+- **"Not Logged In" for a platform** — Open that platform in a Chrome tab and log in, then click Refresh Status.
+- **Scraping returns "N/A"** — Social media sites frequently change their HTML. The selectors may need updating if a platform redesigns their profile pages.
+- **Extension icon missing** — Click the puzzle-piece icon in Chrome's toolbar and pin "Social Counts".
+- **Rate limited / skipped entries** — Enable rate limiting in settings and increase the delay for the affected platform. Skipped entries can be retried via the resume feature.
+- **Need more detail on what happened** — Enable the **Log File** option before processing. The verbose log captures every request, response, timing detail, and error for troubleshooting.
+
+## License
+
+See [LICENSE](LICENSE) for details.
