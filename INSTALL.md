@@ -1,0 +1,177 @@
+# Social Counts — Installation & Packaging Guide
+
+## Prerequisites
+
+- Google Chrome (version 116 or later, for Manifest V3 support)
+- The extension source files (cloned or downloaded from the repository)
+- (Optional) A Google Cloud API key for YouTube Data API v3
+
+## Installing as Unpacked Extension (Development)
+
+1. Open Chrome and navigate to `chrome://extensions`
+2. Enable **Developer mode** using the toggle in the top-right corner
+3. Click **Load unpacked**
+4. Select the root folder of the extension (the directory containing `manifest.json`)
+5. Chrome will display a permissions prompt listing the capabilities the extension requires. Click **Add extension** to confirm.
+6. The extension icon will appear in the Chrome toolbar. Click it to open the popup, then click **Open Dashboard** to begin.
+
+If you make changes to the source code, return to `chrome://extensions` and click the reload icon on the extension's card to apply them.
+
+## Permissions Explained
+
+When installed, Chrome will request approval for the following permissions. Each is required for a specific function:
+
+### Standard Permissions
+
+| Permission | Purpose |
+|---|---|
+| `storage` | Save user settings (throttle delays, Bluesky credentials, file defaults), resume state for interrupted runs, and partial results |
+| `cookies` | Check whether the user is logged into each social media platform (read-only; no cookies are modified or created) |
+| `tabs` | Open background tabs to load social media profile pages for scraping follower counts |
+| `scripting` | Inject content scripts into loaded profile pages to extract follower counts and other data from the DOM |
+| `downloads` | Save output files (CSV results, JSON/CSV/SQL database exports, log files) to the user's download folder |
+
+### Host Permissions
+
+The extension requests access to specific domains. No data is sent to these sites — the extension only reads publicly visible page content or calls public APIs.
+
+| Domain(s) | Purpose |
+|---|---|
+| `x.com`, `twitter.com` | Load X/Twitter profiles to scrape follower counts via content script |
+| `www.instagram.com` | Load Instagram profiles to scrape follower counts from meta tags |
+| `www.facebook.com` | Load Facebook pages to scrape follower/like counts from page text |
+| `www.youtube.com` | Load YouTube channel pages to scrape subscriber counts |
+| `www.linkedin.com` | Load LinkedIn profiles to scrape follower counts from page text |
+| `bsky.app`, `public.api.bsky.app` | Call the public Bluesky API to retrieve profile follower counts (no scraping needed) |
+| `en.wikipedia.org` | Call the Wikipedia API to check page existence and last revision date |
+| `www.googleapis.com` | (Optional) Call the YouTube Data API v3 for faster, more reliable subscriber count lookups |
+| `*.house.gov`, `*.senate.gov` | Perform HEAD/GET requests to verify that congressional member websites are accessible |
+
+## Setting Up Google API Key for YouTube (Optional)
+
+Using the YouTube Data API is faster and more reliable than tab-based scraping. It avoids false rate-limit detection from channels with hidden subscriber counts.
+
+### Creating the API Key
+
+1. Go to the [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project (or select an existing one)
+3. In the left sidebar, navigate to **APIs & Services > Library**
+4. Search for **YouTube Data API v3** and click **Enable**
+5. Navigate to **APIs & Services > Credentials**
+6. Click **Create Credentials > API key**
+7. Copy the generated key
+
+### Restricting the API Key (Recommended)
+
+1. On the Credentials page, click your new API key to edit it
+2. Under **Application restrictions**, select **HTTP referrers (websites)**
+3. Add the referrer pattern: `chrome-extension://*` (or your specific extension ID)
+4. Under **API restrictions**, select **Restrict key** and choose **YouTube Data API v3** only
+5. Click **Save**
+
+### Using the Key in the Extension
+
+1. Open the Social Counts dashboard
+2. In the **YouTube API** settings card, paste the API key and click **Save**
+3. The extension will use the API for YouTube lookups instead of tab scraping
+
+### Updating an Existing Key
+
+- To regenerate: go to **APIs & Services > Credentials**, click the key, then **Regenerate key**. Update the value in the extension settings.
+- To change restrictions: edit the key on the same page. Changes take effect within a few minutes.
+
+### Quota
+
+The YouTube Data API v3 free tier provides 10,000 quota units per day. Each channel lookup costs approximately 1 unit, so the free tier supports roughly 10,000 lookups per day.
+
+## Packaging as .crx File
+
+A `.crx` file is a signed, distributable package for the extension.
+
+1. Open `chrome://extensions` with Developer mode enabled
+2. Click **Pack extension**
+3. For **Extension root directory**, browse to the folder containing `manifest.json`
+4. Leave **Private key file** blank for the first packaging (Chrome will generate one)
+5. Click **Pack Extension**
+6. Chrome creates two files in the parent directory:
+   - `social-counts.crx` — the packaged extension
+   - `social-counts.pem` — the private key
+
+**Keep the `.pem` file safe.** You need it to issue updates under the same extension ID. If you lose it, Chrome will treat any repackaged version as a different extension.
+
+To install a `.crx` file: drag it onto `chrome://extensions`, or distribute it via enterprise policy (Chrome blocks `.crx` installs from arbitrary sources by default for security).
+
+## Publishing to Chrome Web Store
+
+### Account Setup
+
+1. Go to the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/)
+2. Pay the one-time $5 USD registration fee
+3. Verify your developer identity
+
+### Preparing the Package
+
+1. Create a ZIP file of the extension directory (the folder containing `manifest.json`, not the folder above it):
+   ```bash
+   cd social-counts
+   zip -r ../social-counts.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md"
+   ```
+2. The ZIP must not exceed 100 MB
+
+### Submitting
+
+1. In the Developer Dashboard, click **New Item**
+2. Upload the ZIP file
+3. Fill in the listing details:
+   - **Description**: what the extension does
+   - **Category**: Productivity or Social & Communication
+   - **Screenshots**: at least one 1280x800 or 640x400 screenshot of the dashboard
+   - **Icons**: 128x128 PNG (already included in `icons/icon128.png`)
+4. Under **Privacy**, declare:
+   - Which permissions are used and why
+   - That no user data is collected or transmitted (except public API calls)
+   - A privacy policy URL (required for extensions that use `cookies` or `tabs` permissions)
+5. Click **Submit for Review**
+
+Review typically takes 1-3 business days but can take longer. You will receive an email when the review is complete.
+
+### Privacy Policy Requirement
+
+Because this extension uses the `cookies` and `tabs` permissions, Chrome Web Store requires a privacy policy. The policy should state:
+
+- The extension reads cookies only to check login status; it does not store, transmit, or modify cookies
+- Tab access is used to load profile pages in the background; browsing history is not recorded or transmitted
+- All data processing happens locally in the browser
+- The only external network requests are to public APIs (Bluesky, Wikipedia, YouTube Data API) and website accessibility checks
+
+## Security Notes
+
+- **Read-only operation**: The extension reads data from social media profiles. It never posts, modifies, or deletes anything on any platform.
+- **Local processing**: All CSV parsing, result aggregation, and database storage happen entirely within the browser. No data is sent to any server controlled by the extension developer.
+- **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, YouTube Data API at `www.googleapis.com`) and HEAD/GET checks to congressional websites. All use HTTPS.
+- **Credential storage**: Bluesky app passwords and Google API keys are stored in `chrome.storage.local`, which Chrome encrypts at rest and isolates per-extension.
+- **Content Security Policy**: The manifest enforces a strict CSP that blocks inline scripts and restricts script sources to the extension's own files.
+- **Input validation**: CSV files are validated for required headers before processing. URLs are validated before fetching. API responses are checked for expected structure before use.
+- **No remote code execution**: The extension loads no external scripts. All code runs from bundled files reviewed at install time.
+- **Database isolation**: IndexedDB databases are scoped to the extension's origin and inaccessible to web pages or other extensions.
+
+## Updating an Existing Installation
+
+### Unpacked (Development)
+
+1. Pull or copy the updated source files into the same directory
+2. Go to `chrome://extensions`
+3. Click the reload icon on the Social Counts card
+4. The extension will restart with the new code. Settings and databases are preserved.
+
+### Packed (.crx)
+
+1. Package the new version using the same `.pem` file (this preserves the extension ID)
+2. Drag the new `.crx` onto `chrome://extensions`
+3. Chrome will prompt to update the existing installation
+
+### Chrome Web Store
+
+1. Increment the `version` in `manifest.json`
+2. Create a new ZIP and upload it in the Developer Dashboard
+3. Submit for review. Once approved, Chrome auto-updates all installed copies.

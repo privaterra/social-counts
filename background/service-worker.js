@@ -1,4 +1,5 @@
 import { toCSV } from '../lib/csv.js';
+import { fetchYouTubeViaAPI, validateYouTubeApiKey } from '../lib/youtube-api.js';
 
 let stopRequested = false;
 
@@ -10,6 +11,7 @@ const processingState = {
   logEnabled: false,
   logBuffer: [],
   logLastSent: 0,
+  platformTimings: {},
 };
 
 function logV(msg) {
@@ -64,6 +66,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.action === 'checkWebsite') {
     checkWebsite(message.url).then(sendResponse);
+    return true;
+  }
+  if (message.action === 'validateYouTubeKey') {
+    validateYouTubeApiKey(message.apiKey).then(sendResponse);
     return true;
   }
   return false;
@@ -194,6 +200,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   processingState.logBuffer = [];
   processingState.logLastSent = 0;
   processingState._startTime = Date.now();
+  processingState.platformTimings = {};
 
   const fullResultMap = { ...previousResultMap };
   const results = [];
@@ -203,11 +210,11 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   const skipSet = new Set(skipIndices);
   const rateLimitedPlatforms = new Set();
   const platformErrors = {};
-  const platformNotObtained = {};
   const platformThrottleMultiplier = {};
   let processedCount = 0;
   const toProcess = total - skipSet.size;
   let stopped = false;
+  const youtubeApiKey = settings.youtubeApiKey || '';
 
   processingState.current = 0;
   processingState.toProcess = toProcess;
@@ -218,6 +225,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   logV(`Throttling: ${throttle ? 'enabled' : 'disabled'}`);
   if (throttle) logV(`Platform delays: ${JSON.stringify(platformDelays)}`);
   logV(`Input file: ${inputFileName}`);
+  if (youtubeApiKey) logV('YouTube Data API: enabled');
 
   for (let i = 0; i < total; i++) {
     if (stopRequested) {
@@ -244,6 +252,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       processingState.current = processedCount;
       logV(`[${i + 1}/${total}] ${entry.member} (${entry.platform}) @${entry.username.replace(/^@/, '')} -> SKIPPED (platform rate-limited)`);
 
+      trackPlatformTime(platform, 0);
       chrome.runtime.sendMessage({
         action: 'progressUpdate', current: processedCount, total: toProcess,
         entry: result, resultsSoFar: results.slice(), logLines: drainLogLines(),
@@ -258,7 +267,13 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     let isApiPlatform = false;
 
     try {
-      if (platform === 'bluesky') {
+      if (platform === 'youtube' && youtubeApiKey) {
+        isApiPlatform = true;
+        logV(`  -> YouTube API: ${entry.username}`);
+        const data = await fetchYouTubeViaAPI(entry.username, youtubeApiKey);
+        Object.assign(result, data);
+        logV(`  <- followers=${data.followers || 'N/A'}, error=${data.error || 'none'}`);
+      } else if (platform === 'bluesky') {
         isApiPlatform = true;
         logV(`  -> Bluesky API: ${entry.username}`);
         const data = await fetchBlueskyProfile(entry.username, settings.blueskyAppPassword, settings.blueskyHandle);
@@ -291,7 +306,6 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       logV(`  EXCEPTION: ${e.message}`);
     }
 
-    // Retry once for scrape platforms that returned no data at all
     if (!isApiPlatform && !result.error &&
         (!result.followers || result.followers === 'N/A') &&
         (!result.lastPosted || result.lastPosted === 'N/A')) {
@@ -314,7 +328,6 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     if (result.error) {
       result.processStatus = 'error';
       platformErrors[platform] = (platformErrors[platform] || 0) + 1;
-      platformNotObtained[platform] = 0;
       logV(`  Status: ERROR (${platform} errors: ${platformErrors[platform]})`);
 
       if (platformErrors[platform] >= 2 && !platformThrottleMultiplier[platform]) {
@@ -342,22 +355,10 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
                (!result.lastPosted || result.lastPosted === 'N/A') &&
                !isApiPlatform) {
       result.processStatus = 'not_obtained';
-      platformNotObtained[platform] = (platformNotObtained[platform] || 0) + 1;
-      logV(`  Status: NOT_OBTAINED (${platform} consecutive: ${platformNotObtained[platform]})`);
-      if (platformNotObtained[platform] >= 8) {
-        rateLimitedPlatforms.add(platform);
-        logV(`  ${entry.platform} flagged as RATE-LIMITED after ${platformNotObtained[platform]} consecutive not_obtained`);
-        chrome.runtime.sendMessage({
-          action: 'progressUpdate', current: processedCount, total: toProcess,
-          entry: { member: '---', platform: entry.platform, username: '---',
-            status: `${entry.platform} flagged as rate-limited - too many consecutive empty results` },
-          isNotice: true, logLines: drainLogLines(),
-        }).catch(() => {});
-      }
+      logV(`  Status: NOT_OBTAINED`);
     } else {
       result.processStatus = 'ok';
       platformErrors[platform] = 0;
-      platformNotObtained[platform] = 0;
       delete platformThrottleMultiplier[platform];
       logV(`  Status: OK`);
     }
@@ -374,6 +375,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     processingState.current = processedCount;
 
     const elapsed = Date.now() - entryStart;
+    trackPlatformTime(platform, elapsed);
     logV(`  Completed in ${elapsed}ms`);
 
     chrome.runtime.sendMessage({
@@ -420,7 +422,17 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     results, stopped,
     rateLimitedPlatforms: [...rateLimitedPlatforms],
     logBuffer: processingState.logBuffer.slice(),
+    platformTimings: { ...processingState.platformTimings },
+    summary: { okCount, errCount, skipCount, naCount, processedCount, toProcess, elapsedMs: elapsed },
   };
+}
+
+function trackPlatformTime(platform, ms) {
+  if (!processingState.platformTimings[platform]) {
+    processingState.platformTimings[platform] = { count: 0, totalMs: 0, errors: 0, ok: 0, notObtained: 0, skipped: 0 };
+  }
+  processingState.platformTimings[platform].count++;
+  processingState.platformTimings[platform].totalMs += ms;
 }
 
 async function scrapeProfile(platform, username, options = {}) {
@@ -437,7 +449,6 @@ async function scrapeProfile(platform, username, options = {}) {
   }
 
   try {
-    // Wait for tab to load with 20s timeout
     await new Promise((resolve) => {
       let done = false;
       const timer = setTimeout(() => {
@@ -468,7 +479,6 @@ async function scrapeProfile(platform, username, options = {}) {
       logV(`    Content script error: ${e.message}`);
     }
 
-    // For X: if followers found but lastPosted missing, scroll to trigger lazy-loaded tweets
     if (platformKey === 'x' && !data.error &&
         data.followers && data.followers !== 'N/A' &&
         (!data.lastPosted || data.lastPosted === 'N/A')) {
