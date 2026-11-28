@@ -32,7 +32,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       message.entries, message.settings, message.skipIndices || [],
       message.inputFileName || '', message.previousResultMap || {},
       message.logEnabled || false,
-    ).then(sendResponse);
+    ).then(sendResponse).catch(err => {
+      processingState.active = false;
+      sendResponse({
+        results: [], stopped: true, rateLimitedPlatforms: [],
+        logBuffer: [`FATAL ERROR: ${err.message}`],
+        platformTimings: {},
+        summary: { okCount: 0, errCount: 0, skipCount: 0, naCount: 0, processedCount: 0, toProcess: 0, elapsedMs: 0 },
+        error: err.message,
+      });
+    });
     return true;
   }
   if (message.action === 'stopProcessing') {
@@ -266,7 +275,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   logV(`Throttling: ${throttle ? 'enabled' : 'disabled'}`);
   if (throttle) logV(`Platform delays: ${JSON.stringify(platformDelays)}`);
   logV(`Input file: ${inputFileName}`);
-  if (youtubeApiKey) logV('YouTube Data API: enabled');
+  if (youtubeCredential) logV(`YouTube Data API: enabled (${youtubeAuthMethod})`);
 
   for (let i = 0; i < total; i++) {
     if (stopRequested) {
@@ -640,7 +649,14 @@ async function checkWikipedia(urlOrTitle) {
     const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=revisions&rvprop=timestamp&rvlimit=1&format=json&origin=*`;
     logV(`    Wikipedia API call: ${apiUrl}`);
     const resp = await fetch(apiUrl);
-    const data = await resp.json();
+    if (!resp.ok) {
+      return { followers: 'N/A', lastPosted: 'N/A', status: `HTTP ${resp.status}` };
+    }
+    const text = await resp.text();
+    let data;
+    try { data = JSON.parse(text); } catch {
+      return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid API response' };
+    }
     const pages = data.query?.pages;
     if (!pages) return { error: 'No data', status: 'Not Found' };
 

@@ -746,6 +746,10 @@ async function startProcessing(resume) {
   hide($('#btn-stop'));
   hide($('#partial-download-row'));
 
+  if (response.error) {
+    addLog(`Processing error: ${response.error}`, 'error');
+  }
+
   const { results: newResults, stopped, rateLimitedPlatforms, logBuffer, platformTimings, summary } = response;
 
   lastRunSummary = summary || null;
