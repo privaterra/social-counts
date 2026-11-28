@@ -4,7 +4,7 @@ import {
   listCollections, createCollection, deleteCollection, renameCollection,
   setDefaultCollection, getDefaultCollection, upsertEntry, getEntry,
   getCollectionEntries, getCollectionEntryCount, saveRun, getLastRun, getRuns,
-  exportAsJSON, exportAsCSV, exportAsSQL,
+  exportAsJSON, exportAsCSV, exportAsSQL, importFromCSV, importFromJSON,
 } from '../lib/database.js';
 
 let csvContent = null;
@@ -187,6 +187,12 @@ function bindEvents() {
   $('#btn-export-json').addEventListener('click', () => exportDb('json'));
   $('#btn-export-csv').addEventListener('click', () => exportDb('csv'));
   $('#btn-export-sql').addEventListener('click', () => exportDb('sql'));
+
+  // Database import
+  $('#import-file-picker').addEventListener('change', updateImportButton);
+  $('#import-db-target').addEventListener('change', updateImportButton);
+  $('#btn-import-db').addEventListener('click', importDb);
+  $('#btn-import-db-new').addEventListener('click', createNewImportDb);
 
   // Report tab
   $('#btn-download-issues').addEventListener('click', downloadIssuesCsv);
@@ -464,6 +470,7 @@ async function createNewDb() {
 
 async function refreshDbManagement() {
   await refreshDbSelectors();
+  await refreshImportSelector();
   refreshDbInfo();
 }
 
@@ -549,6 +556,74 @@ async function exportDb(format) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   chrome.downloads.download({ url, filename: `${name}.${ext}`, saveAs: true });
+}
+
+function updateImportButton() {
+  const hasFile = $('#import-file-picker').files && $('#import-file-picker').files.length > 0;
+  const hasTarget = !!$('#import-db-target').value;
+  $('#btn-import-db').disabled = !(hasFile && hasTarget);
+}
+
+async function createNewImportDb() {
+  const name = prompt('Enter a name for the new database:');
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  try {
+    await createCollection(trimmed);
+    await refreshDbSelectors();
+    await refreshImportSelector();
+    $('#import-db-target').value = trimmed;
+    updateImportButton();
+  } catch (e) {
+    alert(`Failed to create database: ${e.message}`);
+  }
+}
+
+async function refreshImportSelector() {
+  const collections = await listCollections();
+  const sel = $('#import-db-target');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">-- Select database --</option>' +
+    collections.map(c =>
+      `<option value="${esc(c.name)}">${esc(c.name)}${c.isDefault ? ' (default)' : ''}</option>`
+    ).join('');
+  if (current) sel.value = current;
+}
+
+async function importDb() {
+  const target = $('#import-db-target').value;
+  const fileInput = $('#import-file-picker');
+  const msgEl = $('#import-db-msg');
+
+  if (!target || !fileInput.files || !fileInput.files.length) return;
+
+  const file = fileInput.files[0];
+  const text = await file.text();
+  const isJson = file.name.toLowerCase().endsWith('.json');
+
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Importing...';
+
+  try {
+    const collections = await listCollections();
+    if (!collections.find(c => c.name === target)) {
+      await createCollection(target);
+    }
+
+    const result = isJson
+      ? await importFromJSON(target, text)
+      : await importFromCSV(target, text);
+
+    msgEl.className = 'msg show success';
+    msgEl.textContent = `Imported ${result.imported} entries into "${target}"${result.skipped ? ` (${result.skipped} skipped)` : ''}.`;
+    await refreshDbSelectors();
+    await refreshImportSelector();
+    refreshDbInfo();
+  } catch (e) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = `Import failed: ${e.message}`;
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 8000);
 }
 
 async function storeEntryInDb(entry) {
