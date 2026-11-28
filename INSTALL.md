@@ -5,6 +5,7 @@
 - Google Chrome (version 116 or later, for Manifest V3 support)
 - The extension source files (cloned or downloaded from the repository)
 - (Optional) A Google Cloud API key or OAuth2 Client ID for YouTube Data API v3
+- (Optional) A Wikimedia Enterprise account for enhanced Wikipedia lookups
 
 ## Installing as Unpacked Extension (Development)
 
@@ -127,6 +128,35 @@ This error means the YouTube Data API v3 is **not enabled** in your Google Cloud
 
 The YouTube Data API v3 free tier provides 10,000 quota units per day. Each channel lookup costs approximately 1 unit (for `channels` endpoint) or 100 units (for `search` fallback), so the free tier supports thousands of lookups per day.
 
+## Setting Up Wikimedia Enterprise API (Optional)
+
+The Wikimedia Enterprise API provides richer Wikipedia article data than the free MediaWiki API, including watchers count and structured metadata. When enabled, the extension tries the Enterprise API first and falls back to the free API automatically if unavailable.
+
+### Creating an Account
+
+1. Go to the [Wikimedia Enterprise Dashboard](https://dashboard.enterprise.wikimedia.com/dashboard)
+2. Sign up for an account (the free tier includes 50,000 On-demand requests per month)
+3. Note your username (email) and password
+
+### Configuring in the Extension
+
+1. Open the Social Counts dashboard
+2. In the **Wikimedia Enterprise API** card, check **Enable Wikimedia Enterprise API**
+3. Enter your username (email) and password
+4. Click **Save & Validate** — the extension will log in and obtain an access token
+5. If validation succeeds, the Enterprise API is active for Wikipedia lookups
+
+### Token Management
+
+- **Access tokens** last 24 hours and are automatically refreshed during processing
+- **Refresh tokens** last 90 days (or 90 refreshes); after expiry, the extension re-authenticates using saved credentials
+- Click **Refresh Token** to manually obtain a fresh access token at any time
+- The token status indicator shows remaining validity and auto-refresh behavior
+
+### Quota
+
+The free tier provides 50,000 On-demand API requests per month, plus 30 full snapshot downloads and 1,500 snapshot chunk downloads. Rate limit: 10 requests per second. Usage can be monitored on the [Enterprise Dashboard](https://dashboard.enterprise.wikimedia.com/dashboard).
+
 ## Packaging as .crx File
 
 A `.crx` file is a signed, distributable package for the extension.
@@ -193,8 +223,8 @@ A ready-to-use privacy policy is included in the repository at `PRIVACY_POLICY.m
 
 - **Read-only operation**: The extension reads data from social media profiles. It never posts, modifies, or deletes anything on any platform.
 - **Local processing**: All CSV parsing, result aggregation, and database storage happen entirely within the browser. No data is sent to any server controlled by the extension developer.
-- **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, YouTube Data API at `www.googleapis.com`) and HEAD/GET checks to congressional websites. All use HTTPS.
-- **Credential storage**: Bluesky app passwords, Google API keys, and OAuth2 tokens are stored in `chrome.storage.local`, which Chrome encrypts at rest and isolates per-extension. OAuth2 tokens are short-lived (typically 1 hour) and grant read-only YouTube access.
+- **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, Wikimedia Enterprise at `api.enterprise.wikimedia.com`, YouTube Data API at `www.googleapis.com`) and HEAD/GET checks to congressional websites. All use HTTPS.
+- **Credential storage**: Bluesky app passwords, Google API keys, OAuth2 tokens, and Wikimedia Enterprise credentials are stored in `chrome.storage.local`, which Chrome encrypts at rest and isolates per-extension. YouTube OAuth2 tokens are short-lived (typically 1 hour) and grant read-only access. Wikimedia Enterprise access tokens last 24 hours and refresh tokens last 90 days.
 - **Content Security Policy**: The manifest enforces a strict CSP that blocks inline scripts and restricts script sources to the extension's own files.
 - **Input validation**: CSV files are validated for required headers before processing. URLs are validated before fetching. API responses are checked for expected structure before use.
 - **No remote code execution**: The extension loads no external scripts. All code runs from bundled files reviewed at install time.

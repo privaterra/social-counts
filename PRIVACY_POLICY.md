@@ -49,6 +49,8 @@ The extension makes outbound HTTPS requests only to the following:
 | `public.api.bsky.app` | Bluesky AT Protocol API — retrieve follower counts |
 | `en.wikipedia.org` | MediaWiki API — check page existence and last revision |
 | `www.googleapis.com` | YouTube Data API v3 — retrieve subscriber counts (optional, user-configured) |
+| `api.enterprise.wikimedia.com` | Wikimedia Enterprise API — retrieve article data including watchers count (optional, user-configured) |
+| `auth.enterprise.wikimedia.com` | Wikimedia Enterprise API — authenticate and obtain access tokens (optional, user-configured) |
 | `*.house.gov` / `*.senate.gov` | HTTP HEAD/GET — verify website accessibility |
 | Social media profile URLs | Load profile pages in background tabs for DOM scraping |
 
@@ -64,8 +66,11 @@ The following optional credentials may be stored by the user:
 | YouTube API key | `chrome.storage.local` | Authenticate with YouTube Data API v3 |
 | YouTube OAuth2 access token | `chrome.storage.local` | Authenticate with YouTube Data API v3 via Google Sign-In |
 | YouTube OAuth2 Client ID | `chrome.storage.local` | Initiate the Google OAuth2 sign-in flow |
+| Wikimedia Enterprise username and password | `chrome.storage.local` | Authenticate with the Wikimedia Enterprise API |
+| Wikimedia Enterprise access token | `chrome.storage.local` | Authorize requests to the Wikimedia Enterprise API (24-hour lifetime, auto-refreshed) |
+| Wikimedia Enterprise refresh token | `chrome.storage.local` | Obtain new access tokens without re-entering credentials (90-day lifetime) |
 
-`chrome.storage.local` is encrypted at rest by Chrome and isolated per-extension. OAuth2 access tokens are short-lived (typically 1 hour) and grant read-only YouTube access. No credentials are transmitted to any server other than the API endpoint they authenticate against.
+`chrome.storage.local` is encrypted at rest by Chrome and isolated per-extension. YouTube OAuth2 access tokens are short-lived (typically 1 hour) and grant read-only YouTube access. Wikimedia Enterprise access tokens last 24 hours and are automatically refreshed; refresh tokens last 90 days. No credentials are transmitted to any server other than the API endpoint they authenticate against.
 
 ## Identity Permission
 

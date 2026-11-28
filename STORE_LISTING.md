@@ -23,7 +23,7 @@ SUPPORTED PLATFORMS
 - YouTube — subscriber count, last upload date (supports API key or Google OAuth2)
 - LinkedIn — follower count
 - Bluesky — followers, following, post count (via AT Protocol API)
-- Wikipedia — page existence, last revision date
+- Wikipedia — page existence, last revision date, watchers count (with Enterprise API)
 - Websites — accessibility check (HTTP HEAD/GET)
 
 HOW IT WORKS
@@ -54,6 +54,12 @@ YOUTUBE DATA API (OPTIONAL)
 - Faster and more reliable than tab-based scraping
 - Automatic detection of API configuration issues with helpful error messages
 
+WIKIMEDIA ENTERPRISE API (OPTIONAL)
+- Enhanced Wikipedia lookups with watchers count and structured metadata
+- Automatic token management (24-hour access tokens, 90-day refresh tokens)
+- Falls back to free MediaWiki API if Enterprise API is unavailable
+- Free tier includes 50,000 requests per month
+
 PROCESSING FEATURES
 - Real-time progress bar with ETA in days/hours/minutes
 - Per-platform rate-limit delays with auto-increase on detection
@@ -70,7 +76,7 @@ Built for researchers, advocacy organizations, congressional offices, and anyone
 All processing happens locally in your browser. No data is sent to any external server. See the privacy policy for full details.
 
 ### Version
-1.4.1
+1.5.0
 
 ---
 
@@ -122,7 +128,7 @@ This extension gathers follower counts, account status, and activity dates from 
 
 | Permission | Justification |
 |---|---|
-| `storage` | Save user settings (rate-limit delays, Bluesky credentials, YouTube API credentials, file defaults), resume state for interrupted runs, partial results, and database collections |
+| `storage` | Save user settings (rate-limit delays, Bluesky credentials, YouTube API credentials, Wikimedia Enterprise credentials, file defaults), resume state for interrupted runs, partial results, and database collections |
 | `cookies` | Read-only check of whether the user is logged into each social media platform (X, Instagram, Facebook, YouTube, LinkedIn). No cookies are created, modified, or deleted |
 | `tabs` | Open social media profile pages in background tabs to scrape publicly visible follower counts and account data. Tabs are closed immediately after extraction |
 | `scripting` | Inject content scripts into loaded profile pages to extract follower counts and other data from the page DOM |
@@ -141,6 +147,8 @@ This extension gathers follower counts, account status, and activity dates from 
 | `bsky.app`, `public.api.bsky.app` | Call the public Bluesky AT Protocol API to retrieve profile follower counts (no scraping needed) |
 | `en.wikipedia.org` | Call the MediaWiki API to check page existence and last revision date |
 | `www.googleapis.com` | Call the YouTube Data API v3 for subscriber count lookups (optional, user-configured) |
+| `api.enterprise.wikimedia.com` | Call the Wikimedia Enterprise API for Wikipedia article lookups (optional, user-configured) |
+| `auth.enterprise.wikimedia.com` | Authenticate with the Wikimedia Enterprise API to obtain access tokens (optional, user-configured) |
 | `*.house.gov`, `*.senate.gov` | Perform HTTP HEAD/GET requests to verify that congressional member websites are accessible |
 
 ### Data Usage Disclosures
@@ -152,7 +160,7 @@ For each data type listed in the Chrome Web Store privacy form:
 | Personally identifiable information | No | — |
 | Health information | No | — |
 | Financial and payment information | No | — |
-| Authentication information | No | Bluesky app passwords and API keys are stored locally only, never transmitted to developer servers |
+| Authentication information | No | Bluesky app passwords, API keys, and Wikimedia Enterprise credentials are stored locally only, never transmitted to developer servers |
 | Personal communications | No | — |
 | Location | No | — |
 | Web history | No | — |
@@ -208,4 +216,4 @@ The ZIP must not exceed 100 MB.
 
 Suggested text for the "Notes to reviewer" field:
 
-> This extension processes social media profile data entirely within the user's browser. It opens profile pages in background tabs to extract publicly visible follower counts, then closes the tabs. The only outbound API calls are to public endpoints (Bluesky, Wikipedia, YouTube Data API) and HTTP checks for congressional websites. No user data is collected or transmitted to any server controlled by the developer. The cookies permission is used read-only to show login status. The identity permission is used only for the optional Google OAuth2 sign-in flow for YouTube.
+> This extension processes social media profile data entirely within the user's browser. It opens profile pages in background tabs to extract publicly visible follower counts, then closes the tabs. The only outbound API calls are to public endpoints (Bluesky, Wikipedia/MediaWiki, Wikimedia Enterprise, YouTube Data API) and HTTP checks for congressional websites. No user data is collected or transmitted to any server controlled by the developer. The cookies permission is used read-only to show login status. The identity permission is used only for the optional Google OAuth2 sign-in flow for YouTube. The Wikimedia Enterprise API is optional and requires the user to configure their own account credentials.

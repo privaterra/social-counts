@@ -12,7 +12,7 @@ A Google Chrome extension that obtains follower counts, last-updated dates, and 
 | YouTube | Subscribers, last upload | DOM scraping or YouTube Data API v3 (API key / OAuth2) |
 | LinkedIn | Followers | DOM scraping |
 | Bluesky | Followers, following, posts | AT Protocol API |
-| Wikipedia | Page existence, last revision | MediaWiki API |
+| Wikipedia | Page existence, last revision, watchers | MediaWiki API or Wikimedia Enterprise API |
 | Website | Accessibility (reachable or not) | HTTP HEAD request |
 
 ## Installation
@@ -60,6 +60,8 @@ Open the dashboard and click **Get Started** to continue.
 **Bluesky API Credentials** — Optional. The extension uses Bluesky's public API, which works without credentials. Adding your handle and an [App Password](https://bsky.app/settings/app-passwords) can improve reliability for rate-limited lookups.
 
 **YouTube Data API** — Optional. Provides faster, more reliable YouTube subscriber lookups than tab-based scraping. Two authentication methods are available: **Google Sign-In (OAuth2)** (recommended) and **API Key**. See [INSTALL.md](INSTALL.md) for full setup instructions.
+
+**Wikimedia Enterprise API** — Optional. Uses the [Wikimedia Enterprise API](https://enterprise.wikimedia.com/docs/) for Wikipedia lookups, providing watchers count and richer article metadata. Requires a Wikimedia Enterprise account ([dashboard.enterprise.wikimedia.com](https://dashboard.enterprise.wikimedia.com/dashboard)). When enabled, the extension authenticates with your credentials, obtains a 24-hour access token (with a 90-day refresh token), and auto-refreshes tokens as needed during processing. Falls back to the free MediaWiki API automatically if the Enterprise API is unavailable. Free tier includes 50,000 requests/month.
 
 **Rate Limiting** — Configurable per-platform delays between requests. Delays auto-increase when rate limiting is detected during processing. Each platform has an independent delay setting (e.g., 6s for X, 10s for LinkedIn, 1s for Bluesky API).
 
@@ -156,7 +158,8 @@ social-counts/
 │   ├── csv.js                 # CSV parsing, validation & generation
 │   ├── database.js            # IndexedDB wrapper (collections, entries, runs, export)
 │   ├── storage.js             # Chrome storage helpers
-│   └── youtube-api.js         # YouTube Data API v3 (API key & OAuth2 auth)
+│   ├── youtube-api.js         # YouTube Data API v3 (API key & OAuth2 auth)
+│   └── wikimedia-enterprise.js # Wikimedia Enterprise API client (login, token refresh, article lookup)
 ├── icons/                     # Extension icons (16, 48, 128px)
 ├── sample/
 │   └── sample-input.csv       # Example input file
@@ -170,7 +173,7 @@ social-counts/
 - **Scraping platforms** (X, Instagram, Facebook, YouTube, LinkedIn): The extension opens each profile in a background tab, injects a content script to extract data from the DOM, then closes the tab. Per-platform throttle delays are applied between requests, and delays auto-increase when rate limiting is detected.
 - **YouTube Data API**: When an API key or OAuth2 token is configured, YouTube lookups use the Data API v3 instead of tab scraping — faster and more reliable.
 - **Bluesky**: Uses the public AT Protocol API (`app.bsky.actor.getProfile`) — no tab needed.
-- **Wikipedia**: Uses the MediaWiki API to check page existence and last revision timestamp — no tab needed.
+- **Wikipedia**: Uses the MediaWiki API (or optionally the Wikimedia Enterprise API for richer data including watchers count) to check page existence and last revision timestamp — no tab needed.
 - **Website**: Performs an HTTP request to check accessibility — no tab needed.
 
 Processing progress is saved after each entry when resume is enabled, allowing you to stop and continue later. Results can optionally be stored in a named IndexedDB database for persistence across runs and export. The extension popup provides quick access to stop, save, and resume controls without opening the full dashboard.
@@ -179,7 +182,7 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 
 | Permission | Why It's Needed |
 |-----------|----------------|
-| `storage` | Save settings, default filenames, Bluesky credentials, YouTube API credentials, and resume state |
+| `storage` | Save settings, default filenames, Bluesky credentials, YouTube API credentials, Wikimedia Enterprise credentials, and resume state |
 | `cookies` | Detect whether you're logged into each platform |
 | `tabs` | Open social media profile pages in background tabs for scraping |
 | `scripting` | Inject content scripts into profile pages to extract data |

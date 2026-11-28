@@ -78,6 +78,13 @@ async function init() {
     updateBlueskyStatus(false);
   }
 
+  $('#wme-enabled').checked = settings.wmeEnabled === true;
+  $('#wme-username').value = settings.wmeUsername || '';
+  $('#wme-password').value = settings.wmePassword || '';
+  updateWmeVisibility();
+  updateWmeTokenStatus(settings);
+  updateWmeStatusBadge(settings);
+
   activeCollection = settings.defaultCollection || '';
   await refreshDbSelectors();
 
@@ -158,6 +165,11 @@ function bindEvents() {
   for (const radio of $$('input[name="yt-auth-method"]')) {
     radio.addEventListener('change', updateYouTubeAuthVisibility);
   }
+
+  // Wikimedia Enterprise API
+  $('#wme-enabled').addEventListener('change', updateWmeVisibility);
+  $('#btn-save-wme').addEventListener('click', saveWmeCredentials);
+  $('#btn-refresh-wme').addEventListener('click', refreshWmeToken);
 
   // Database selector on setup tab
   $('#db-select').addEventListener('change', () => {
@@ -303,6 +315,108 @@ async function saveYouTubeOAuthSettings() {
   msgEl.className = 'msg show success';
   msgEl.textContent = 'OAuth2 settings saved. Click "Sign in with Google" to authenticate.';
   setTimeout(() => msgEl.classList.remove('show'), 3000);
+}
+
+// === Wikimedia Enterprise API ===
+function updateWmeStatusBadge(settings) {
+  const badge = $('#wme-api-status');
+  if (!badge) return;
+  if (settings.wmeEnabled && settings.wmeAccessToken) {
+    badge.textContent = 'Active';
+    badge.className = 'status-badge logged-in';
+  } else if (settings.wmeEnabled) {
+    badge.textContent = 'No Token';
+    badge.className = 'status-badge logged-out';
+  } else {
+    badge.textContent = 'Disabled';
+    badge.className = 'status-badge';
+  }
+}
+
+function updateWmeVisibility() {
+  const enabled = $('#wme-enabled').checked;
+  $('#wme-credentials-section').style.display = enabled ? '' : 'none';
+}
+
+function updateWmeTokenStatus(settings) {
+  const statusEl = $('#wme-token-status');
+  if (!statusEl) return;
+  if (settings.wmeEnabled && settings.wmeAccessToken && settings.wmeTokenObtainedAt) {
+    const expiryMs = settings.wmeTokenObtainedAt + (settings.wmeTokenExpiresIn * 1000);
+    const now = Date.now();
+    if (now < expiryMs) {
+      const hoursLeft = Math.round((expiryMs - now) / 3600000);
+      statusEl.textContent = `Token valid (expires in ~${hoursLeft}h). Auto-refreshes during processing.`;
+      statusEl.style.color = 'var(--success)';
+    } else {
+      statusEl.textContent = 'Token expired. Click "Refresh Token" or it will auto-refresh on next run.';
+      statusEl.style.color = 'var(--warning, orange)';
+    }
+  } else if (settings.wmeEnabled && settings.wmeUsername) {
+    statusEl.textContent = 'No active token. Save & Validate to log in.';
+    statusEl.style.color = '';
+  } else {
+    statusEl.textContent = '';
+  }
+}
+
+async function saveWmeCredentials() {
+  const username = $('#wme-username').value.trim();
+  const password = $('#wme-password').value.trim();
+  const enabled = $('#wme-enabled').checked;
+  const msgEl = $('#wme-api-msg');
+
+  if (!enabled) {
+    await saveSettings({ wmeEnabled: false });
+    msgEl.className = 'msg show info';
+    msgEl.textContent = 'Wikimedia Enterprise API disabled.';
+    setTimeout(() => msgEl.classList.remove('show'), 3000);
+    return;
+  }
+
+  if (!username || !password) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = 'Enter both username and password.';
+    setTimeout(() => msgEl.classList.remove('show'), 3000);
+    return;
+  }
+
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Validating credentials...';
+
+  const result = await chrome.runtime.sendMessage({
+    action: 'validateWmeCredentials', username, password,
+  });
+
+  if (result.valid) {
+    msgEl.className = 'msg show success';
+    msgEl.textContent = 'Credentials valid. Access token obtained. Wikimedia Enterprise API is active.';
+    const settings = await getSettings();
+    updateWmeTokenStatus(settings);
+    updateWmeStatusBadge(settings);
+  } else {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = `Validation failed: ${result.error}`;
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 8000);
+}
+
+async function refreshWmeToken() {
+  const msgEl = $('#wme-api-msg');
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Refreshing token...';
+
+  const result = await chrome.runtime.sendMessage({ action: 'refreshWmeToken' });
+  if (result.success) {
+    msgEl.className = 'msg show success';
+    msgEl.textContent = 'Token refreshed successfully.';
+    const settings = await getSettings();
+    updateWmeTokenStatus(settings);
+  } else {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = `Refresh failed: ${result.error}`;
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 5000);
 }
 
 // === Database ===

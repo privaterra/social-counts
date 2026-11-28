@@ -1,5 +1,6 @@
 import { toCSV } from '../lib/csv.js';
 import { fetchYouTubeViaAPI, validateYouTubeApiKey, validateOAuthToken, getOAuthURL } from '../lib/youtube-api.js';
+import { checkWikipediaEnterprise, validateCredentials as validateWmeCredentials, login as wmeLogin } from '../lib/wikimedia-enterprise.js';
 
 let stopRequested = false;
 
@@ -87,6 +88,47 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.action === 'validateOAuthToken') {
     validateOAuthToken(message.token).then(sendResponse);
+    return true;
+  }
+  if (message.action === 'validateWmeCredentials') {
+    validateWmeCredentials(message.username, message.password).then(async (result) => {
+      if (result.valid) {
+        await chrome.storage.local.set({
+          wmeUsername: message.username.toLowerCase(),
+          wmePassword: message.password,
+          wmeAccessToken: result.tokens.accessToken,
+          wmeRefreshToken: result.tokens.refreshToken,
+          wmeTokenObtainedAt: result.tokens.obtainedAt,
+          wmeTokenExpiresIn: result.tokens.expiresIn,
+          wmeEnabled: true,
+        });
+      }
+      sendResponse(result);
+    });
+    return true;
+  }
+  if (message.action === 'refreshWmeToken') {
+    (async () => {
+      const data = await chrome.storage.local.get({
+        wmeUsername: '', wmePassword: '', wmeRefreshToken: '',
+      });
+      if (!data.wmeUsername || !data.wmePassword) {
+        sendResponse({ success: false, error: 'No credentials saved' });
+        return;
+      }
+      try {
+        const tokens = await wmeLogin(data.wmeUsername, data.wmePassword);
+        await chrome.storage.local.set({
+          wmeAccessToken: tokens.accessToken,
+          wmeRefreshToken: tokens.refreshToken,
+          wmeTokenObtainedAt: tokens.obtainedAt,
+          wmeTokenExpiresIn: tokens.expiresIn,
+        });
+        sendResponse({ success: true });
+      } catch (e) {
+        sendResponse({ success: false, error: e.message });
+      }
+    })();
     return true;
   }
   return false;
@@ -331,10 +373,22 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
         logV(`  <- followers=${data.followers || 'N/A'}, error=${data.error || 'none'}`);
       } else if (platform === 'wikipedia') {
         isApiPlatform = true;
-        logV(`  -> Wikipedia API: ${entry.username}`);
-        const data = await checkWikipedia(entry.username);
+        let data;
+        if (settings.wmeEnabled && settings.wmeUsername) {
+          logV(`  -> Wikipedia Enterprise API: ${entry.username}`);
+          data = await checkWikipediaEnterprise(entry.username, settings);
+          if (data.fallback) {
+            logV(`  <- Enterprise API unavailable, falling back to free API`);
+            data = await checkWikipedia(entry.username);
+          } else {
+            logV(`  <- status=${data.status}, lastRevision=${data.lastPosted || 'N/A'} (enterprise)`);
+          }
+        } else {
+          logV(`  -> Wikipedia API: ${entry.username}`);
+          data = await checkWikipedia(entry.username);
+        }
+        if (!data.source) logV(`  <- status=${data.status}, lastRevision=${data.lastPosted || 'N/A'}`);
         Object.assign(result, data);
-        logV(`  <- status=${data.status}, lastRevision=${data.lastPosted || 'N/A'}`);
       } else if (platform === 'website') {
         isApiPlatform = true;
         logV(`  -> Website: ${entry.username}`);

@@ -22,7 +22,7 @@
   <div id="options-screen" class="screen">
     <div class="container wide">
       <header>
-        <h1>Social Counts <span class="badge">v1.4.0</span></h1>
+        <h1>Social Counts <span class="badge">v1.5.0</span></h1>
       </header>
 
       <!-- Tab Navigation -->
@@ -64,6 +64,10 @@
             <div class="status-item" data-platform="Bluesky">
               <span class="platform-name">Bluesky</span>
               <span class="status-badge" id="bluesky-api-status">See below</span>
+            </div>
+            <div class="status-item" data-platform="Wikipedia Enterprise">
+              <span class="platform-name">Wikipedia Enterprise</span>
+              <span class="status-badge" id="wme-api-status">See below</span>
             </div>
           </div>
           <button id="btn-refresh-login" class="btn btn-secondary btn-sm">Refresh Status</button>
@@ -132,6 +136,42 @@
             </div>
             <button id="btn-save-yt-key" class="btn btn-secondary">Save YouTube API Key</button>
             <p class="hint" style="margin-top:8px;">Requires &quot;YouTube Data API v3&quot; enabled in your Google Cloud project. See INSTALL.md for details.</p>
+          </div>
+        </section>
+
+        <!-- Wikimedia Enterprise API -->
+        <section class="card">
+          <h2>Wikimedia Enterprise API</h2>
+          <p class="hint">Optional. Uses the <a href="https://enterprise.wikimedia.com/docs/" target="_blank" rel="noopener">Wikimedia Enterprise API</a> for Wikipedia lookups. Provides watchers count and richer article metadata. Without this, the free MediaWiki API is used (page existence and last revision only). Free tier: 50,000 requests/month.</p>
+          <div id="wme-api-msg" class="msg"></div>
+
+          <div class="form-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="wme-enabled">
+              <span class="toggle-switch"></span>
+              <span>Enable Wikimedia Enterprise API</span>
+            </label>
+          </div>
+
+          <div id="wme-credentials-section" style="display:none;">
+            <div class="form-row">
+              <label for="wme-username">Username (email)</label>
+              <div class="input-group">
+                <input type="text" id="wme-username" placeholder="you@example.com">
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="wme-password">Password</label>
+              <div class="input-group">
+                <input type="password" id="wme-password" placeholder="Enterprise account password">
+              </div>
+            </div>
+            <p class="hint">Sign up at <a href="https://dashboard.enterprise.wikimedia.com/dashboard" target="_blank" rel="noopener">dashboard.enterprise.wikimedia.com</a>. Credentials are stored locally and used only to obtain API access tokens.</p>
+            <div class="input-group" style="margin-top:8px; gap:8px;">
+              <button id="btn-save-wme" class="btn btn-secondary">Save &amp; Validate</button>
+              <button id="btn-refresh-wme" class="btn btn-secondary btn-sm">Refresh Token</button>
+            </div>
+            <div id="wme-token-status" class="hint" style="margin-top:8px;"></div>
           </div>
         </section>
 
