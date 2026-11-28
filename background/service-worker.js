@@ -1,5 +1,5 @@
 import { toCSV } from '../lib/csv.js';
-import { fetchYouTubeViaAPI, validateYouTubeApiKey } from '../lib/youtube-api.js';
+import { fetchYouTubeViaAPI, validateYouTubeApiKey, validateOAuthToken, getOAuthURL } from '../lib/youtube-api.js';
 
 let stopRequested = false;
 
@@ -72,8 +72,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     validateYouTubeApiKey(message.apiKey).then(sendResponse);
     return true;
   }
+  if (message.action === 'youtubeOAuthLogin') {
+    handleYouTubeOAuth(message.clientId).then(sendResponse);
+    return true;
+  }
+  if (message.action === 'validateOAuthToken') {
+    validateOAuthToken(message.token).then(sendResponse);
+    return true;
+  }
   return false;
 });
+
+async function handleYouTubeOAuth(clientId) {
+  if (!clientId) return { success: false, error: 'No OAuth2 Client ID provided' };
+  try {
+    const redirectURL = chrome.identity.getRedirectURL();
+    const authURL = getOAuthURL(clientId, redirectURL);
+    const responseURL = await chrome.identity.launchWebAuthFlow({
+      url: authURL,
+      interactive: true,
+    });
+    const url = new URL(responseURL);
+    const hash = url.hash.substring(1);
+    const params = new URLSearchParams(hash);
+    const accessToken = params.get('access_token');
+    if (!accessToken) {
+      return { success: false, error: 'No access token received from Google' };
+    }
+    await chrome.storage.local.set({
+      youtubeOAuthToken: accessToken,
+      youtubeAuthMethod: 'oauth2',
+    });
+    return { success: true, token: accessToken };
+  } catch (e) {
+    const msg = e.message || String(e);
+    if (msg.includes('user cancelled') || msg.includes('User interaction required')) {
+      return { success: false, error: 'Sign-in was cancelled' };
+    }
+    return { success: false, error: msg };
+  }
+}
 
 async function getProcessingStatus() {
   const data = await chrome.storage.local.get('resumeState');
@@ -214,7 +252,10 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   let processedCount = 0;
   const toProcess = total - skipSet.size;
   let stopped = false;
-  const youtubeApiKey = settings.youtubeApiKey || '';
+  const youtubeAuthMethod = settings.youtubeAuthMethod || 'apikey';
+  const youtubeCredential = youtubeAuthMethod === 'oauth2'
+    ? (settings.youtubeOAuthToken || '')
+    : (settings.youtubeApiKey || '');
 
   processingState.current = 0;
   processingState.toProcess = toProcess;
@@ -267,10 +308,10 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     let isApiPlatform = false;
 
     try {
-      if (platform === 'youtube' && youtubeApiKey) {
+      if (platform === 'youtube' && youtubeCredential) {
         isApiPlatform = true;
-        logV(`  -> YouTube API: ${entry.username}`);
-        const data = await fetchYouTubeViaAPI(entry.username, youtubeApiKey);
+        logV(`  -> YouTube ${youtubeAuthMethod === 'oauth2' ? 'OAuth2' : 'API Key'}: ${entry.username}`);
+        const data = await fetchYouTubeViaAPI(entry.username, youtubeCredential, youtubeAuthMethod);
         Object.assign(result, data);
         logV(`  <- followers=${data.followers || 'N/A'}, error=${data.error || 'none'}`);
       } else if (platform === 'bluesky') {

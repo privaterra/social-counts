@@ -50,6 +50,12 @@ async function init() {
   $('#bsky-handle').value = settings.blueskyHandle;
   $('#bsky-password').value = settings.blueskyAppPassword;
   $('#youtube-api-key').value = settings.youtubeApiKey || '';
+  $('#yt-oauth-client-id').value = settings.youtubeOAuthClientId || '';
+
+  const ytMethod = settings.youtubeAuthMethod || 'apikey';
+  $(`#yt-method-${ytMethod}`).checked = true;
+  updateYouTubeAuthVisibility();
+  updateYouTubeOAuthStatus(settings);
 
   $('#throttle-enabled').checked = settings.throttleEnabled !== false;
   const delays = settings.platformDelays || {};
@@ -147,6 +153,11 @@ function bindEvents() {
   // YouTube API
   $('#btn-save-yt-key').addEventListener('click', saveYouTubeApiKey);
   $('#btn-validate-yt-key').addEventListener('click', validateYouTubeKey);
+  $('#btn-yt-oauth-login').addEventListener('click', youtubeOAuthLogin);
+  $('#btn-save-yt-oauth').addEventListener('click', saveYouTubeOAuthSettings);
+  for (const radio of $$('input[name="yt-auth-method"]')) {
+    radio.addEventListener('change', updateYouTubeAuthVisibility);
+  }
 
   // Database selector on setup tab
   $('#db-select').addEventListener('change', () => {
@@ -197,10 +208,33 @@ function bindEvents() {
   });
 }
 
-// === YouTube API Key ===
+// === YouTube API ===
+function updateYouTubeAuthVisibility() {
+  const method = document.querySelector('input[name="yt-auth-method"]:checked')?.value || 'apikey';
+  $('#yt-oauth-section').style.display = method === 'oauth2' ? '' : 'none';
+  $('#yt-apikey-section').style.display = method === 'apikey' ? '' : 'none';
+
+  try {
+    const redirectURL = chrome.identity.getRedirectURL();
+    $('#yt-redirect-url').textContent = redirectURL;
+  } catch {
+    $('#yt-redirect-url').textContent = '(unable to determine — load as Chrome extension)';
+  }
+}
+
+function updateYouTubeOAuthStatus(settings) {
+  const statusEl = $('#yt-oauth-status');
+  if (settings.youtubeAuthMethod === 'oauth2' && settings.youtubeOAuthToken) {
+    statusEl.textContent = 'Signed in';
+    statusEl.style.color = 'var(--success)';
+  } else {
+    statusEl.textContent = '';
+  }
+}
+
 async function saveYouTubeApiKey() {
   const key = $('#youtube-api-key').value.trim();
-  await saveSetting('youtubeApiKey', key);
+  await saveSettings({ youtubeApiKey: key, youtubeAuthMethod: 'apikey' });
   const msgEl = $('#youtube-api-msg');
   msgEl.className = 'msg show success';
   msgEl.textContent = key ? 'YouTube API key saved.' : 'YouTube API key cleared.';
@@ -221,12 +255,54 @@ async function validateYouTubeKey() {
   const result = await chrome.runtime.sendMessage({ action: 'validateYouTubeKey', apiKey: key });
   if (result.valid) {
     msgEl.className = 'msg show success';
-    msgEl.textContent = 'API key is valid.';
+    msgEl.textContent = result.warning ? result.warning : 'API key is valid.';
   } else {
     msgEl.className = 'msg show error';
-    msgEl.textContent = `Invalid: ${result.error}`;
+    msgEl.textContent = result.error;
+    if (result.needsOAuth) {
+      $('#yt-method-oauth2').checked = true;
+      updateYouTubeAuthVisibility();
+    }
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 8000);
+}
+
+async function youtubeOAuthLogin() {
+  const clientId = $('#yt-oauth-client-id').value.trim();
+  const msgEl = $('#youtube-api-msg');
+  if (!clientId) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = 'Enter your OAuth2 Client ID first.';
+    setTimeout(() => msgEl.classList.remove('show'), 3000);
+    return;
+  }
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Opening Google Sign-In...';
+
+  const result = await chrome.runtime.sendMessage({ action: 'youtubeOAuthLogin', clientId });
+  if (result.success) {
+    msgEl.className = 'msg show success';
+    msgEl.textContent = 'Signed in successfully. YouTube API access is now active.';
+    await saveSetting('youtubeOAuthClientId', clientId);
+    const settings = await getSettings();
+    updateYouTubeOAuthStatus(settings);
+  } else {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = `Sign-in failed: ${result.error}`;
   }
   setTimeout(() => msgEl.classList.remove('show'), 5000);
+}
+
+async function saveYouTubeOAuthSettings() {
+  const clientId = $('#yt-oauth-client-id').value.trim();
+  await saveSettings({
+    youtubeOAuthClientId: clientId,
+    youtubeAuthMethod: 'oauth2',
+  });
+  const msgEl = $('#youtube-api-msg');
+  msgEl.className = 'msg show success';
+  msgEl.textContent = 'OAuth2 settings saved. Click "Sign in with Google" to authenticate.';
+  setTimeout(() => msgEl.classList.remove('show'), 3000);
 }
 
 // === Database ===

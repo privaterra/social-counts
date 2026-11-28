@@ -87,18 +87,52 @@
 
         <!-- YouTube API -->
         <section class="card">
-          <h2>YouTube Data API Key</h2>
-          <p class="hint">Optional. Uses Google's YouTube Data API v3 for faster, more reliable subscriber lookups. Without a key, YouTube is scraped via browser tabs (slower, subject to rate limits).</p>
+          <h2>YouTube Data API</h2>
+          <p class="hint">Optional. Uses Google's YouTube Data API v3 for faster, more reliable subscriber lookups. Without this, YouTube is scraped via browser tabs (slower, subject to rate limits).</p>
           <div id="youtube-api-msg" class="msg"></div>
+
           <div class="form-row">
-            <label for="youtube-api-key">API Key</label>
-            <div class="input-group">
-              <input type="password" id="youtube-api-key" placeholder="AIza...">
-              <button id="btn-validate-yt-key" class="btn btn-secondary btn-sm">Validate</button>
+            <label>Authentication Method</label>
+            <div class="input-group" style="gap:16px;">
+              <label class="toggle-row" style="font-size:13px;">
+                <input type="radio" name="yt-auth-method" value="oauth2" id="yt-method-oauth2">
+                <span>Google Sign-In (OAuth2) &mdash; Recommended</span>
+              </label>
+              <label class="toggle-row" style="font-size:13px;">
+                <input type="radio" name="yt-auth-method" value="apikey" id="yt-method-apikey">
+                <span>API Key</span>
+              </label>
             </div>
           </div>
-          <button id="btn-save-yt-key" class="btn btn-secondary">Save YouTube API Key</button>
-          <p class="hint" style="margin-top:8px;">See INSTALL.md for instructions on creating a Google API key.</p>
+
+          <!-- OAuth2 Section -->
+          <div id="yt-oauth-section" style="display:none;">
+            <div class="form-row">
+              <label for="yt-oauth-client-id">OAuth2 Client ID</label>
+              <div class="input-group">
+                <input type="text" id="yt-oauth-client-id" placeholder="123456789-abc.apps.googleusercontent.com">
+              </div>
+            </div>
+            <p class="hint">Create at <strong>console.cloud.google.com</strong> &gt; APIs &amp; Services &gt; Credentials &gt; Create Credentials &gt; OAuth Client ID. Choose type &quot;Web application&quot; and add <code id="yt-redirect-url"></code> as an authorized redirect URI.</p>
+            <div class="input-group" style="margin-top:8px;">
+              <button id="btn-yt-oauth-login" class="btn btn-primary">Sign in with Google</button>
+              <span id="yt-oauth-status" class="hint" style="margin-left:8px;"></span>
+            </div>
+            <button id="btn-save-yt-oauth" class="btn btn-secondary" style="margin-top:8px;">Save OAuth2 Settings</button>
+          </div>
+
+          <!-- API Key Section -->
+          <div id="yt-apikey-section" style="display:none;">
+            <div class="form-row">
+              <label for="youtube-api-key">API Key</label>
+              <div class="input-group">
+                <input type="password" id="youtube-api-key" placeholder="AIza...">
+                <button id="btn-validate-yt-key" class="btn btn-secondary btn-sm">Validate</button>
+              </div>
+            </div>
+            <button id="btn-save-yt-key" class="btn btn-secondary">Save YouTube API Key</button>
+            <p class="hint" style="margin-top:8px;">Requires &quot;YouTube Data API v3&quot; enabled in your Google Cloud project. See INSTALL.md for details.</p>
+          </div>
         </section>
 
         <!-- Throttling -->

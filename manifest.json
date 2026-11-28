@@ -8,7 +8,8 @@
     "cookies",
     "tabs",
     "scripting",
-    "downloads"
+    "downloads",
+    "identity"
   ],
   "host_permissions": [
     "https://x.com/*",

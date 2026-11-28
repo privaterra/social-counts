@@ -30,6 +30,7 @@ When installed, Chrome will request approval for the following permissions. Each
 | `tabs` | Open background tabs to load social media profile pages for scraping follower counts |
 | `scripting` | Inject content scripts into loaded profile pages to extract follower counts and other data from the DOM |
 | `downloads` | Save output files (CSV results, JSON/CSV/SQL database exports, log files) to the user's download folder |
+| `identity` | (Optional) Initiate Google OAuth2 sign-in flow for YouTube Data API access |
 
 ### Host Permissions
 
@@ -47,21 +48,63 @@ The extension requests access to specific domains. No data is sent to these site
 | `www.googleapis.com` | (Optional) Call the YouTube Data API v3 for faster, more reliable subscriber count lookups |
 | `*.house.gov`, `*.senate.gov` | Perform HEAD/GET requests to verify that congressional member websites are accessible |
 
-## Setting Up Google API Key for YouTube (Optional)
+## Setting Up YouTube Data API (Optional)
 
 Using the YouTube Data API is faster and more reliable than tab-based scraping. It avoids false rate-limit detection from channels with hidden subscriber counts.
 
-### Creating the API Key
+There are two authentication methods. **Google Sign-In (OAuth2)** is recommended — it is easier to set up and does not require enabling the YouTube Data API separately.
+
+### Method 1: Google Sign-In / OAuth2 (Recommended)
+
+This method uses your Google account to authenticate. No separate API key is needed.
+
+#### Creating OAuth2 Credentials
 
 1. Go to the [Google Cloud Console](https://console.cloud.google.com/)
 2. Create a new project (or select an existing one)
-3. In the left sidebar, navigate to **APIs & Services > Library**
-4. Search for **YouTube Data API v3** and click **Enable**
+3. In the left sidebar, navigate to **APIs & Services > OAuth consent screen**
+4. Configure the consent screen:
+   - Choose **External** user type (or Internal if using Google Workspace)
+   - Fill in the app name (e.g., "Social Counts") and your email
+   - Under **Scopes**, add `https://www.googleapis.com/auth/youtube.readonly`
+   - Add your email under **Test users** (required while in "Testing" status)
+   - Click **Save and Continue** through remaining steps
+5. Navigate to **APIs & Services > Credentials**
+6. Click **Create Credentials > OAuth client ID**
+7. Choose application type: **Web application**
+8. Under **Authorized redirect URIs**, add the redirect URL shown in the extension's YouTube API section (it looks like `https://<extension-id>.chromiumapp.org/`)
+9. Click **Create** and copy the **Client ID**
+
+#### Using OAuth2 in the Extension
+
+1. Open the Social Counts dashboard
+2. In the **YouTube Data API** card, select **Google Sign-In (OAuth2)**
+3. Paste the Client ID and click **Save OAuth2 Settings**
+4. Click **Sign in with Google** — a Google sign-in window will appear
+5. Authorize the extension to view your YouTube data (read-only)
+6. The extension will now use your Google account for YouTube lookups
+
+The access token is stored locally and may expire after about an hour. If lookups start failing, click **Sign in with Google** again to refresh it.
+
+### Method 2: API Key
+
+This method uses a server API key. It requires the YouTube Data API v3 to be explicitly enabled.
+
+#### Creating the API Key
+
+1. Go to the [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project (or select an existing one)
+3. **Important**: Navigate to **APIs & Services > Library**
+4. Search for **YouTube Data API v3** and click **Enable** (this step is required or the key will not work)
 5. Navigate to **APIs & Services > Credentials**
 6. Click **Create Credentials > API key**
 7. Copy the generated key
 
-### Restricting the API Key (Recommended)
+#### Common Error: "API keys are not supported by this API"
+
+This error means the YouTube Data API v3 is **not enabled** in your Google Cloud project. Go to **APIs & Services > Library**, search for "YouTube Data API v3", and click **Enable**. If you still see this error after enabling, try the OAuth2 method instead.
+
+#### Restricting the API Key (Recommended)
 
 1. On the Credentials page, click your new API key to edit it
 2. Under **Application restrictions**, select **HTTP referrers (websites)**
@@ -69,20 +112,20 @@ Using the YouTube Data API is faster and more reliable than tab-based scraping. 
 4. Under **API restrictions**, select **Restrict key** and choose **YouTube Data API v3** only
 5. Click **Save**
 
-### Using the Key in the Extension
+#### Using the Key in the Extension
 
 1. Open the Social Counts dashboard
-2. In the **YouTube API** settings card, paste the API key and click **Save**
-3. The extension will use the API for YouTube lookups instead of tab scraping
+2. In the **YouTube Data API** card, select **API Key**
+3. Paste the key, click **Validate** to confirm it works, then click **Save YouTube API Key**
 
-### Updating an Existing Key
+### Updating Credentials
 
-- To regenerate: go to **APIs & Services > Credentials**, click the key, then **Regenerate key**. Update the value in the extension settings.
-- To change restrictions: edit the key on the same page. Changes take effect within a few minutes.
+- **OAuth2**: Click **Sign in with Google** again to get a fresh token
+- **API Key**: To regenerate, go to **APIs & Services > Credentials**, click the key, then **Regenerate key**. Update the value in the extension settings.
 
 ### Quota
 
-The YouTube Data API v3 free tier provides 10,000 quota units per day. Each channel lookup costs approximately 1 unit, so the free tier supports roughly 10,000 lookups per day.
+The YouTube Data API v3 free tier provides 10,000 quota units per day. Each channel lookup costs approximately 1 unit (for `channels` endpoint) or 100 units (for `search` fallback), so the free tier supports thousands of lookups per day.
 
 ## Packaging as .crx File
 
@@ -149,7 +192,7 @@ Because this extension uses the `cookies` and `tabs` permissions, Chrome Web Sto
 - **Read-only operation**: The extension reads data from social media profiles. It never posts, modifies, or deletes anything on any platform.
 - **Local processing**: All CSV parsing, result aggregation, and database storage happen entirely within the browser. No data is sent to any server controlled by the extension developer.
 - **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, YouTube Data API at `www.googleapis.com`) and HEAD/GET checks to congressional websites. All use HTTPS.
-- **Credential storage**: Bluesky app passwords and Google API keys are stored in `chrome.storage.local`, which Chrome encrypts at rest and isolates per-extension.
+- **Credential storage**: Bluesky app passwords, Google API keys, and OAuth2 tokens are stored in `chrome.storage.local`, which Chrome encrypts at rest and isolates per-extension. OAuth2 tokens are short-lived (typically 1 hour) and grant read-only YouTube access.
 - **Content Security Policy**: The manifest enforces a strict CSP that blocks inline scripts and restricts script sources to the extension's own files.
 - **Input validation**: CSV files are validated for required headers before processing. URLs are validated before fetching. API responses are checked for expected structure before use.
 - **No remote code execution**: The extension loads no external scripts. All code runs from bundled files reviewed at install time.
