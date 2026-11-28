@@ -1,0 +1,92 @@
+# Privacy Policy — Social Counts Chrome Extension
+
+**Effective date:** 2024-12-01
+**Last updated:** 2026-11-28
+
+## Overview
+
+Social Counts is a Chrome extension that gathers publicly available follower counts and account status from social media profiles listed in a user-provided CSV file. All data processing happens locally in the user's browser. The extension does not collect, transmit, or store any user data on external servers.
+
+## Data Collection
+
+**The extension does not collect any personal data.** Specifically:
+
+- No user accounts, names, emails, or identifiers are collected
+- No browsing history is recorded or transmitted
+- No analytics, telemetry, or usage tracking is performed
+- No data is sent to any server operated by the extension developer
+
+## Data Processing
+
+All processing occurs entirely within the user's browser:
+
+- **CSV parsing** — The user selects a local CSV file; it is read and processed in-browser
+- **Result storage** — Results are stored in the browser's IndexedDB (scoped to the extension's origin) and `chrome.storage.local`; both are isolated per-extension by Chrome
+- **File downloads** — Output CSV files, database exports (JSON/CSV/SQL), log files, and reports are saved to the user's local download folder via Chrome's downloads API
+
+## Cookies
+
+The extension reads cookies for the following domains solely to detect whether the user is logged in:
+
+- `x.com` / `twitter.com`
+- `www.instagram.com`
+- `www.facebook.com`
+- `www.youtube.com` / `accounts.google.com`
+- `www.linkedin.com`
+
+Cookies are checked read-only. The extension **never creates, modifies, or deletes** any cookies.
+
+## Tabs
+
+The extension opens social media profile pages in background tabs to scrape publicly visible data (follower counts, post dates). These tabs are closed immediately after data extraction. No browsing history is recorded, and no tab activity outside the extension's processing is accessed.
+
+## Network Requests
+
+The extension makes outbound HTTPS requests only to the following:
+
+| Destination | Purpose |
+|---|---|
+| `public.api.bsky.app` | Bluesky AT Protocol API — retrieve follower counts |
+| `en.wikipedia.org` | MediaWiki API — check page existence and last revision |
+| `www.googleapis.com` | YouTube Data API v3 — retrieve subscriber counts (optional, user-configured) |
+| `*.house.gov` / `*.senate.gov` | HTTP HEAD/GET — verify website accessibility |
+| Social media profile URLs | Load profile pages in background tabs for DOM scraping |
+
+No data is sent to any third-party analytics, advertising, or tracking service.
+
+## Credential Storage
+
+The following optional credentials may be stored by the user:
+
+| Credential | Storage Location | Purpose |
+|---|---|---|
+| Bluesky handle and app password | `chrome.storage.local` | Authenticate with the Bluesky API |
+| YouTube API key | `chrome.storage.local` | Authenticate with YouTube Data API v3 |
+| YouTube OAuth2 access token | `chrome.storage.local` | Authenticate with YouTube Data API v3 via Google Sign-In |
+| YouTube OAuth2 Client ID | `chrome.storage.local` | Initiate the Google OAuth2 sign-in flow |
+
+`chrome.storage.local` is encrypted at rest by Chrome and isolated per-extension. OAuth2 access tokens are short-lived (typically 1 hour) and grant read-only YouTube access. No credentials are transmitted to any server other than the API endpoint they authenticate against.
+
+## Identity Permission
+
+The `identity` permission is used solely to initiate the optional Google OAuth2 sign-in flow via `chrome.identity.launchWebAuthFlow()`. This opens a Google sign-in window so the user can authorize read-only YouTube access. No identity information is collected, stored, or transmitted by the extension beyond the OAuth2 access token described above.
+
+## Third-Party Services
+
+The extension interacts with third-party services only as described in the Network Requests section above. It does not integrate with any analytics, advertising, crash reporting, or data brokerage services.
+
+## Data Retention
+
+All data is stored locally in the user's browser and persists until the user clears it (by deleting databases, clearing extension storage, or uninstalling the extension). The extension developer has no access to any user data at any time.
+
+## Children's Privacy
+
+The extension does not knowingly collect any data from children under 13 years of age, as it does not collect any personal data from any user.
+
+## Changes to This Policy
+
+Updates to this policy will be reflected in the extension's repository and in the Chrome Web Store listing. The "Last updated" date at the top of this document will be revised accordingly.
+
+## Contact
+
+For questions about this privacy policy, open an issue in the [GitHub repository](https://github.com/privaterra/social-counts/issues).

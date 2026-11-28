@@ -4,7 +4,7 @@
 
 - Google Chrome (version 116 or later, for Manifest V3 support)
 - The extension source files (cloned or downloaded from the repository)
-- (Optional) A Google Cloud API key for YouTube Data API v3
+- (Optional) A Google Cloud API key or OAuth2 Client ID for YouTube Data API v3
 
 ## Installing as Unpacked Extension (Development)
 
@@ -157,7 +157,7 @@ To install a `.crx` file: drag it onto `chrome://extensions`, or distribute it v
 1. Create a ZIP file of the extension directory (the folder containing `manifest.json`, not the folder above it):
    ```bash
    cd social-counts
-   zip -r ../social-counts.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md"
+   zip -r ../social-counts.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md"
    ```
 2. The ZIP must not exceed 100 MB
 
@@ -187,6 +187,8 @@ Because this extension uses the `cookies` and `tabs` permissions, Chrome Web Sto
 - All data processing happens locally in the browser
 - The only external network requests are to public APIs (Bluesky, Wikipedia, YouTube Data API) and website accessibility checks
 
+A ready-to-use privacy policy is included in the repository at `PRIVACY_POLICY.md`. You can host it on GitHub Pages, any static hosting provider, or your organization's website, and use the URL when submitting to the Chrome Web Store.
+
 ## Security Notes
 
 - **Read-only operation**: The extension reads data from social media profiles. It never posts, modifies, or deletes anything on any platform.
@@ -196,6 +198,7 @@ Because this extension uses the `cookies` and `tabs` permissions, Chrome Web Sto
 - **Content Security Policy**: The manifest enforces a strict CSP that blocks inline scripts and restricts script sources to the extension's own files.
 - **Input validation**: CSV files are validated for required headers before processing. URLs are validated before fetching. API responses are checked for expected structure before use.
 - **No remote code execution**: The extension loads no external scripts. All code runs from bundled files reviewed at install time.
+- **OAuth2 sign-in**: The `identity` permission is used only for the optional Google OAuth2 sign-in flow for YouTube Data API access. It is not used for any other purpose and is never invoked unless the user explicitly initiates sign-in.
 - **Database isolation**: IndexedDB databases are scoped to the extension's origin and inaccessible to web pages or other extensions.
 
 ## Updating an Existing Installation

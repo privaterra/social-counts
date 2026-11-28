@@ -9,7 +9,7 @@ A Google Chrome extension that obtains follower counts, last-updated dates, and 
 | X / Twitter | Followers, last post date, account status | DOM scraping |
 | Instagram | Followers, privacy status | DOM scraping |
 | Facebook | Followers / likes | DOM scraping |
-| YouTube | Subscribers, last upload | DOM scraping |
+| YouTube | Subscribers, last upload | DOM scraping or YouTube Data API v3 (API key / OAuth2) |
 | LinkedIn | Followers | DOM scraping |
 | Bluesky | Followers, following, posts | AT Protocol API |
 | Wikipedia | Page existence, last revision | MediaWiki API |
@@ -59,11 +59,15 @@ Open the dashboard and click **Get Started** to continue.
 
 **Bluesky API Credentials** — Optional. The extension uses Bluesky's public API, which works without credentials. Adding your handle and an [App Password](https://bsky.app/settings/app-passwords) can improve reliability for rate-limited lookups.
 
+**YouTube Data API** — Optional. Provides faster, more reliable YouTube subscriber lookups than tab-based scraping. Two authentication methods are available: **Google Sign-In (OAuth2)** (recommended) and **API Key**. See [INSTALL.md](INSTALL.md) for full setup instructions.
+
 **Rate Limiting** — Configurable per-platform delays between requests. Delays auto-increase when rate limiting is detected during processing. Each platform has an independent delay setting (e.g., 6s for X, 10s for LinkedIn, 1s for Bluesky API).
 
 **Resume** — When enabled, processing progress is saved after each entry so you can resume where you left off if stopped or interrupted.
 
 **Log File** — Enable verbose logging to capture detailed processing information for troubleshooting. Set a custom filename; the log auto-downloads when processing completes.
+
+**Database** — Optionally save results to a named database (IndexedDB). Create, rename, or delete databases from the Database tab. Each processing run is recorded with timestamps and summary statistics. Databases can be exported as JSON, CSV, or SQL.
 
 **Input File** — Click **Choose File** to select your CSV. Click **Check** to validate it. If valid, the button turns green and **Start Processing** appears.
 
@@ -80,6 +84,29 @@ Click **Start Processing** to begin. The extension visits each account's profile
 
 ### 5. Results
 When finished, view the results table and click **Download CSV** to save.
+
+### 6. Database
+The **Database** tab lets you manage named databases where results are stored across runs:
+- Create, rename, and delete databases
+- Set a default database for automatic storage during processing
+- View entry counts and run history
+- Export a database as **JSON**, **CSV**, or **SQL**
+
+Entries are keyed by collection, platform, and username. Repeated runs update existing entries and track the first-seen follower count for growth comparison.
+
+### 7. Report
+The **Report** tab shows a summary of the most recent processing run:
+- Success, error, skipped, and not-obtained counts
+- Elapsed time and overall success rate
+- A table of all entries that were not successfully processed, with status and error details
+- **Download Issues CSV** to get a re-run file containing only the failed/skipped entries
+
+### 8. Statistics
+The **Statistics** tab provides analytics from the most recent run:
+- **Platform stats table** — per-platform breakdown of items processed, OK/error/skipped counts, timing, and success percentages
+- **Top 10 by follower count** — filterable by platform and chamber (Senator / Representative / All)
+- **Top 10 by growth** — percentage change from first-seen follower count (requires a database with prior runs)
+- **Save Statistics Report** — download the full statistics as a text file
 
 ## CSV Format
 
@@ -127,30 +154,37 @@ social-counts/
 │   └── scraper.js             # Content script for DOM scraping
 ├── lib/
 │   ├── csv.js                 # CSV parsing, validation & generation
-│   └── storage.js             # Chrome storage helpers
+│   ├── database.js            # IndexedDB wrapper (collections, entries, runs, export)
+│   ├── storage.js             # Chrome storage helpers
+│   └── youtube-api.js         # YouTube Data API v3 (API key & OAuth2 auth)
 ├── icons/                     # Extension icons (16, 48, 128px)
-└── sample/
-    └── sample-input.csv       # Example input file
+├── sample/
+│   └── sample-input.csv       # Example input file
+├── INSTALL.md                 # Installation, packaging & YouTube API setup guide
+├── STORE_LISTING.md           # Chrome Web Store submission details
+└── PRIVACY_POLICY.md          # Privacy policy for Chrome Web Store
 ```
 
 ## How It Works
 
 - **Scraping platforms** (X, Instagram, Facebook, YouTube, LinkedIn): The extension opens each profile in a background tab, injects a content script to extract data from the DOM, then closes the tab. Per-platform throttle delays are applied between requests, and delays auto-increase when rate limiting is detected.
+- **YouTube Data API**: When an API key or OAuth2 token is configured, YouTube lookups use the Data API v3 instead of tab scraping — faster and more reliable.
 - **Bluesky**: Uses the public AT Protocol API (`app.bsky.actor.getProfile`) — no tab needed.
 - **Wikipedia**: Uses the MediaWiki API to check page existence and last revision timestamp — no tab needed.
 - **Website**: Performs an HTTP request to check accessibility — no tab needed.
 
-Processing progress is saved after each entry when resume is enabled, allowing you to stop and continue later. The extension popup provides quick access to stop, save, and resume controls without opening the full dashboard.
+Processing progress is saved after each entry when resume is enabled, allowing you to stop and continue later. Results can optionally be stored in a named IndexedDB database for persistence across runs and export. The extension popup provides quick access to stop, save, and resume controls without opening the full dashboard.
 
 ## Permissions
 
 | Permission | Why It's Needed |
 |-----------|----------------|
-| `storage` | Save settings, default filenames, Bluesky credentials |
+| `storage` | Save settings, default filenames, Bluesky credentials, YouTube API credentials, and resume state |
 | `cookies` | Detect whether you're logged into each platform |
 | `tabs` | Open social media profile pages in background tabs for scraping |
 | `scripting` | Inject content scripts into profile pages to extract data |
-| `downloads` | Save the output CSV file to your computer |
+| `downloads` | Save output files (CSV results, database exports, log files) |
+| `identity` | (Optional) Initiate Google OAuth2 sign-in for YouTube Data API access |
 
 ## Troubleshooting
 
@@ -158,6 +192,7 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 - **Scraping returns "N/A"** — Social media sites frequently change their HTML. The selectors may need updating if a platform redesigns their profile pages.
 - **Extension icon missing** — Click the puzzle-piece icon in Chrome's toolbar and pin "Social Counts".
 - **Rate limited / skipped entries** — Enable rate limiting in settings and increase the delay for the affected platform. Skipped entries can be retried via the resume feature.
+- **YouTube API key error "API keys are not supported"** — The YouTube Data API v3 is not enabled in your Google Cloud project. Enable it under APIs & Services > Library, or switch to the OAuth2 method instead. See [INSTALL.md](INSTALL.md) for details.
 - **Need more detail on what happened** — Enable the **Log File** option before processing. The verbose log captures every request, response, timing detail, and error for troubleshooting.
 
 ## License
