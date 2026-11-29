@@ -70,7 +70,7 @@ The following optional credentials may be stored by the user:
 | Wikimedia Enterprise access token | `chrome.storage.local` | Authorize requests to the Wikimedia Enterprise API (24-hour lifetime, auto-refreshed) |
 | Wikimedia Enterprise refresh token | `chrome.storage.local` | Obtain new access tokens without re-entering credentials (90-day lifetime) |
 
-`chrome.storage.local` is encrypted at rest by Chrome and isolated per-extension. YouTube OAuth2 access tokens are short-lived (typically 1 hour) and grant read-only YouTube access. Wikimedia Enterprise access tokens last 24 hours and are automatically refreshed; refresh tokens last 90 days. No credentials are transmitted to any server other than the API endpoint they authenticate against.
+`chrome.storage.local` is isolated per-extension but is not encrypted; it is stored in plain form in your local Chrome profile. YouTube OAuth2 access tokens are short-lived (typically 1 hour) and grant read-only YouTube access. Wikimedia Enterprise access tokens last 24 hours and are automatically refreshed; refresh tokens last 90 days. No credentials are transmitted to any server other than the API endpoint they authenticate against.
 
 ## Identity Permission
 
