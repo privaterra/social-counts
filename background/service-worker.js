@@ -26,7 +26,15 @@ function drainLogLines() {
   return lines;
 }
 
+function isTrustedSender(sender) {
+  return sender.id === chrome.runtime.id &&
+    typeof sender.url === 'string' &&
+    sender.url.startsWith(chrome.runtime.getURL(''));
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Content scripts run on third-party pages; only extension pages may drive the worker.
+  if (!isTrustedSender(sender)) return false;
   if (message.action === 'processEntries') {
     stopRequested = false;
     processEntries(
@@ -138,7 +146,8 @@ async function handleYouTubeOAuth(clientId) {
   if (!clientId) return { success: false, error: 'No OAuth2 Client ID provided' };
   try {
     const redirectURL = chrome.identity.getRedirectURL();
-    const authURL = getOAuthURL(clientId, redirectURL);
+    const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    const authURL = getOAuthURL(clientId, redirectURL, state);
     const responseURL = await chrome.identity.launchWebAuthFlow({
       url: authURL,
       interactive: true,
@@ -146,6 +155,9 @@ async function handleYouTubeOAuth(clientId) {
     const url = new URL(responseURL);
     const hash = url.hash.substring(1);
     const params = new URLSearchParams(hash);
+    if (params.get('state') !== state) {
+      return { success: false, error: 'OAuth state mismatch' };
+    }
     const accessToken = params.get('access_token');
     if (!accessToken) {
       return { success: false, error: 'No access token received from Google' };
@@ -154,7 +166,7 @@ async function handleYouTubeOAuth(clientId) {
       youtubeOAuthToken: accessToken,
       youtubeAuthMethod: 'oauth2',
     });
-    return { success: true, token: accessToken };
+    return { success: true };
   } catch (e) {
     const msg = e.message || String(e);
     if (msg.includes('user cancelled') || msg.includes('User interaction required')) {
@@ -429,7 +441,12 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       }
     }
 
-    if (result.error) {
+    if (result.error && result.invalidInput) {
+      delete result.invalidInput;
+      result.processStatus = 'error';
+      result.status = 'Invalid URL';
+      logV(`  Status: ERROR (invalid input, not counted toward rate limiting)`);
+    } else if (result.error) {
       result.processStatus = 'error';
       platformErrors[platform] = (platformErrors[platform] || 0) + 1;
       logV(`  Status: ERROR (${platform} errors: ${platformErrors[platform]})`);
@@ -542,7 +559,7 @@ function trackPlatformTime(platform, ms) {
 async function scrapeProfile(platform, username, options = {}) {
   const waitTime = options.waitTime || 3000;
   const url = buildProfileURL(platform, username);
-  if (!url) return { error: `Cannot build URL for ${platform}: ${username}` };
+  if (!url) return { error: `Invalid or disallowed URL for ${platform}: ${username}`, invalidInput: true };
 
   logV(`    Opening tab: ${url}`);
   let tab;
@@ -622,12 +639,29 @@ function normalizePlatform(platform) {
   return p;
 }
 
+const PLATFORM_HOSTS = {
+  x: ['x.com', 'twitter.com'],
+  twitter: ['x.com', 'twitter.com'],
+  instagram: ['instagram.com'],
+  facebook: ['facebook.com'],
+  youtube: ['youtube.com'],
+  linkedin: ['linkedin.com'],
+};
+
 function buildProfileURL(platform, username) {
   const p = platform.toLowerCase().trim();
   let handle = username.replace(/^@/, '').trim();
 
-  if (username.startsWith('https://')) {
-    return username;
+  if (/^https?:\/\//i.test(handle)) {
+    let parsed;
+    try { parsed = new URL(handle); } catch { return null; }
+    const allowed = PLATFORM_HOSTS[p] || [];
+    const host = parsed.hostname.toLowerCase();
+    if (parsed.protocol !== 'https:' ||
+        !allowed.some(d => host === d || host.endsWith('.' + d))) {
+      return null;
+    }
+    return parsed.href;
   }
 
   const encoded = encodeURIComponent(handle);
@@ -733,6 +767,29 @@ async function checkWikipedia(urlOrTitle) {
   }
 }
 
+function isPrivateHost(hostname) {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') ||
+      h.endsWith('.internal') || h.endsWith('.lan') || !h.includes('.') && !h.includes(':')) {
+    return true;
+  }
+  const v4 = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      a >= 224;
+  }
+  if (h.includes(':')) {
+    return h === '::' || h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) ||
+      h.startsWith('::ffff:');
+  }
+  return false;
+}
+
 async function checkWebsite(url) {
   if (!url.startsWith('http://') && !url.startsWith('https://')) url = 'https://' + url;
   try {
@@ -740,18 +797,23 @@ async function checkWebsite(url) {
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL scheme' };
     }
+    if (isPrivateHost(parsed.hostname)) {
+      return { followers: 'N/A', lastPosted: 'N/A', status: 'Blocked (private address)' };
+    }
+    url = parsed.href;
   } catch {
     return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL' };
   }
 
+  const fetchOpts = { mode: 'no-cors', credentials: 'omit' };
   logV(`    Website HEAD: ${url}`);
   try {
-    const resp = await fetch(url, { method: 'HEAD', mode: 'no-cors' });
+    await fetch(url, { ...fetchOpts, method: 'HEAD' });
     return { followers: 'N/A', lastPosted: 'N/A', status: 'Accessible' };
   } catch {
     try {
       logV(`    Website GET fallback: ${url}`);
-      const resp = await fetch(url, { mode: 'no-cors' });
+      const resp = await fetch(url, fetchOpts);
       return {
         followers: 'N/A', lastPosted: 'N/A',
         status: resp.ok ? 'Accessible' : `HTTP ${resp.status}`,

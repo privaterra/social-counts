@@ -202,7 +202,8 @@ function bindEvents() {
   $('#top10-chamber').addEventListener('change', renderTop10);
   $('#btn-save-stats').addEventListener('click', saveStatisticsReport);
 
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (sender.id !== chrome.runtime.id || sender.tab) return;
     if (message.action === 'progressUpdate') {
       if (message.logLines && message.logLines.length > 0) {
         logFileBuffer.push(...message.logLines);
@@ -555,7 +556,7 @@ async function exportDb(format) {
 
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
-  chrome.downloads.download({ url, filename: `${name}.${ext}`, saveAs: true });
+  chrome.downloads.download({ url, filename: `${safeFilename(name)}.${ext}`, saveAs: true });
 }
 
 function updateImportButton() {
@@ -598,6 +599,11 @@ async function importDb() {
   if (!target || !fileInput.files || !fileInput.files.length) return;
 
   const file = fileInput.files[0];
+  if (file.size > 50 * 1024 * 1024) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = 'Import failed: file is larger than 50 MB.';
+    return;
+  }
   const text = await file.text();
   const isJson = file.name.toLowerCase().endsWith('.json');
 
@@ -1524,7 +1530,14 @@ function saveStatisticsReport() {
 
 // === Utilities ===
 function esc(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeFilename(name) {
+  return String(name).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '_').slice(0, 120) || 'export';
 }
