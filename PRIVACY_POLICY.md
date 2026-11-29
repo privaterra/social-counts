@@ -1,7 +1,7 @@
 # Privacy Policy — Social Counts Chrome Extension
 
 **Effective date:** 2024-12-01
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 ## Overview
 
@@ -21,6 +21,7 @@ Social Counts is a Chrome extension that gathers publicly available follower cou
 All processing occurs entirely within the user's browser:
 
 - **CSV parsing** — The user selects a local CSV file; it is read and processed in-browser
+- **Database import** — JSON or CSV files the user selects for import are read in-browser and written to the local IndexedDB database; they are not uploaded anywhere
 - **Result storage** — Results are stored in the browser's IndexedDB (scoped to the extension's origin) and `chrome.storage.local`; both are isolated per-extension by Chrome
 - **File downloads** — Output CSV files, database exports (JSON/CSV/SQL), log files, and reports are saved to the user's local download folder via Chrome's downloads API
 
@@ -42,7 +43,7 @@ The extension opens social media profile pages in background tabs to scrape publ
 
 ## Network Requests
 
-The extension makes outbound HTTPS requests only to the following:
+The extension makes outbound requests only to the following (all HTTPS, except a website check for an `http://` URL the user lists):
 
 | Destination | Purpose |
 |---|---|
@@ -51,8 +52,8 @@ The extension makes outbound HTTPS requests only to the following:
 | `www.googleapis.com` | YouTube Data API v3 — retrieve subscriber counts (optional, user-configured) |
 | `api.enterprise.wikimedia.com` | Wikimedia Enterprise API — retrieve article data including watchers count (optional, user-configured) |
 | `auth.enterprise.wikimedia.com` | Wikimedia Enterprise API — authenticate and obtain access tokens (optional, user-configured) |
-| `*.house.gov` / `*.senate.gov` | HTTP HEAD/GET — verify website accessibility |
-| Social media profile URLs | Load profile pages in background tabs for DOM scraping |
+| Website URLs in the user's CSV (typically `*.house.gov` / `*.senate.gov`) | HTTP HEAD/GET without cookies — verify website accessibility. Private and local-network addresses are refused |
+| Social media profile URLs on the supported platforms' own domains | Load profile pages in background tabs for DOM scraping |
 
 No data is sent to any third-party analytics, advertising, or tracking service.
 

@@ -37,6 +37,7 @@ DATABASE
 - Track "already existing" entries and "change from first lookup" over time
 - Full CRUD management: create, rename, set default, delete
 - Export any database as JSON, CSV, or SQL
+- Import a previously exported JSON or CSV file to restore or merge a database
 
 REPORTS
 - Summary of the last run: success count, errors, skipped, and not-obtained
@@ -76,7 +77,7 @@ Built for researchers, advocacy organizations, congressional offices, and anyone
 All processing happens locally in your browser. No data is sent to any external server. See the privacy policy for full details.
 
 ### Version
-1.5.0
+1.6.0
 
 ---
 
@@ -149,7 +150,7 @@ This extension gathers follower counts, account status, and activity dates from 
 | `www.googleapis.com` | Call the YouTube Data API v3 for subscriber count lookups (optional, user-configured) |
 | `api.enterprise.wikimedia.com` | Call the Wikimedia Enterprise API for Wikipedia article lookups (optional, user-configured) |
 | `auth.enterprise.wikimedia.com` | Authenticate with the Wikimedia Enterprise API to obtain access tokens (optional, user-configured) |
-| `*.house.gov`, `*.senate.gov` | Perform HTTP HEAD/GET requests to verify that congressional member websites are accessible |
+| `*.house.gov`, `*.senate.gov` | Perform HTTP HEAD/GET requests to verify that congressional member websites are accessible. Website checks for other domains listed in the CSV are made without cookies; private and local-network addresses are refused |
 
 ### Data Usage Disclosures
 

@@ -69,7 +69,7 @@ Open the dashboard and click **Get Started** to continue.
 
 **Log File** — Enable verbose logging to capture detailed processing information for troubleshooting. Set a custom filename; the log auto-downloads when processing completes.
 
-**Database** — Optionally save results to a named database (IndexedDB). Create, rename, or delete databases from the Database tab. Each processing run is recorded with timestamps and summary statistics. Databases can be exported as JSON, CSV, or SQL.
+**Database** — Optionally save results to a named database (IndexedDB). Create, rename, or delete databases from the Database tab. Each processing run is recorded with timestamps and summary statistics. Databases can be exported as JSON, CSV, or SQL, and imported from JSON or CSV.
 
 **Input File** — Click **Choose File** to select your CSV. Click **Check** to validate it. If valid, the button turns green and **Start Processing** appears.
 
@@ -93,6 +93,10 @@ The **Database** tab lets you manage named databases where results are stored ac
 - Set a default database for automatic storage during processing
 - View entry counts and run history
 - Export a database as **JSON**, **CSV**, or **SQL**
+- **Import** a JSON or CSV file into a new or existing database:
+  - **JSON** — the database JSON export; restores entries and run history
+  - **CSV** — the database CSV export (keeps first-seen followers and dates) or the results output CSV. Must include `Member`, `Platform`, and `Username` columns
+  - Entries already in the target database with the same platform and username are replaced; others are kept. Files larger than 50 MB are rejected
 
 Entries are keyed by collection, platform, and username. Repeated runs update existing entries and track the first-seen follower count for growth comparison.
 
@@ -128,14 +132,20 @@ Del. Eleanor Holmes Norton (D-DC-01),website,https://norton.house.gov
 ```
 
 - **Username** can be a handle (`@SenSanders`), a bare name (`repemiliasykes`), or a full URL (`https://www.facebook.com/SenatorTedCruz`)
+- **Full URLs** for scraped platforms (X, Instagram, Facebook, YouTube, LinkedIn) must use `https` and point to that platform's own domain (e.g. `facebook.com` for a Facebook row). Other URLs are rejected with status `Invalid URL` and are not opened
+- **Website** rows can be any public site; local-network and private addresses (`localhost`, `192.168.x.x`, etc.) are refused
 - **Platform** values: `X`, `twitter`, `instagram`, `facebook`, `youtube`, `linkedin`, `bluesky`, `wikipedia`, `website`
 - A sample file is included at `sample/sample-input.csv`
 
 ### Output File
 
 ```csv
-Member,Platform,Username,Followers,Last Updated,Status,Checked At
+Member,Platform,Username,Followers,Last Updated,Status,Process Status,Checked At
 ```
+
+`Process Status` is one of `ok`, `error`, `not_obtained` (page loaded but no data was visible, e.g. a private or personal profile), or `skipped` (platform rate-limited).
+
+Cells that would be interpreted as spreadsheet formulas (starting with `=`, `+`, or similar) are prefixed with `'` so Excel and Google Sheets treat them as text. `@handles` and negative numbers are left unchanged.
 
 ## Project Structure
 
@@ -156,7 +166,7 @@ social-counts/
 │   └── scraper.js             # Content script for DOM scraping
 ├── lib/
 │   ├── csv.js                 # CSV parsing, validation & generation
-│   ├── database.js            # IndexedDB wrapper (collections, entries, runs, export)
+│   ├── database.js            # IndexedDB wrapper (collections, entries, runs, import/export)
 │   ├── storage.js             # Chrome storage helpers
 │   ├── youtube-api.js         # YouTube Data API v3 (API key & OAuth2 auth)
 │   └── wikimedia-enterprise.js # Wikimedia Enterprise API client (login, token refresh, article lookup)
@@ -174,7 +184,7 @@ social-counts/
 - **YouTube Data API**: When an API key or OAuth2 token is configured, YouTube lookups use the Data API v3 instead of tab scraping — faster and more reliable.
 - **Bluesky**: Uses the public AT Protocol API (`app.bsky.actor.getProfile`) — no tab needed.
 - **Wikipedia**: Uses the MediaWiki API (or optionally the Wikimedia Enterprise API for richer data including watchers count) to check page existence and last revision timestamp — no tab needed.
-- **Website**: Performs an HTTP request to check accessibility — no tab needed.
+- **Website**: Performs an HTTP request (without cookies) to check accessibility — no tab needed. Private and local-network addresses are refused.
 
 Processing progress is saved after each entry when resume is enabled, allowing you to stop and continue later. Results can optionally be stored in a named IndexedDB database for persistence across runs and export. The extension popup provides quick access to stop, save, and resume controls without opening the full dashboard.
 
@@ -197,6 +207,25 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 - **Rate limited / skipped entries** — Enable rate limiting in settings and increase the delay for the affected platform. Skipped entries can be retried via the resume feature.
 - **YouTube API key error "API keys are not supported"** — The YouTube Data API v3 is not enabled in your Google Cloud project. Enable it under APIs & Services > Library, or switch to the OAuth2 method instead. See [INSTALL.md](INSTALL.md) for details.
 - **Need more detail on what happened** — Enable the **Log File** option before processing. The verbose log captures every request, response, timing detail, and error for troubleshooting.
+- **"Not Obtained" on Facebook or Instagram** — Usually a personal Facebook profile (not a public Page) or a private Instagram account. These don't show follower counts to other users, so retrying won't help; use the member's official Page or public account instead.
+- **"Invalid URL" status** — The Username is a full URL that isn't `https` or doesn't belong to that row's platform. Fix the URL or use a plain handle.
+- **Import says "Missing required column"** — The CSV needs `Member`, `Platform`, and `Username` headers (any letter case).
+
+## Release Notes
+
+### 1.6.0
+- **Database import** — Import JSON or CSV files into a database from the Database tab
+- **Security hardening**
+  - Profile URLs in the input CSV are restricted to each platform's own `https` domain
+  - Website checks refuse private and local-network addresses and send no cookies
+  - The background worker accepts commands only from the extension's own pages
+  - Exported CSVs are protected against spreadsheet formula injection
+  - Google sign-in now uses an anti-forgery `state` check
+  - Fixed escaping of quotes in dropdown values built from CSV data
+- **Docs** — Corrected the claim that `chrome.storage.local` is encrypted at rest (it is not)
+
+### 1.5.0
+- Optional Wikimedia Enterprise API for Wikipedia lookups, with automatic token refresh and fallback to the free API
 
 ## License
 
