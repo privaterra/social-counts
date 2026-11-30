@@ -213,6 +213,10 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 
 ## Release Notes
 
+### 1.6.1
+- Removed the unused `https://bsky.app/*` host permission. Bluesky lookups use only `public.api.bsky.app`, which is unchanged
+- Store listing updated for Chrome Web Store submission
+
 ### 1.6.0
 - **Database import** — Import JSON or CSV files into a database from the Database tab
 - **Security hardening**

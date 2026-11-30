@@ -1,18 +1,33 @@
 # Chrome Web Store Listing — Submission Reference
 
-This file contains all the information needed to submit Social Counts to the Chrome Web Store Developer Dashboard.
+Everything needed to submit Social Counts v1.6.1 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
+
+Last reviewed for submission: 2026-11-30 (v1.6.1).
 
 ---
 
-## Item Details
+## Pre-submission Checklist
+
+- [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
+- [ ] Tag `v1.6.1` and create its GitHub release
+- [ ] Run the manual checks from the release test plan in Chrome (a run across every platform, database import, YouTube Google sign-in, Wikimedia Enterprise login, exported CSV in Excel/Sheets)
+- [ ] Capture 1–5 screenshots at 1280x800 (see [Graphics](#graphics))
+- [ ] Confirm the privacy policy URL loads publicly
+- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.1.zip` can be attached to the GitHub release
+
+---
+
+## Store Listing Tab
 
 ### Name
 Social Counts
 
-### Short Description (132 characters max)
+### Summary (132 characters max)
 Track follower counts and status for social media accounts. Import a CSV, get results for X, Instagram, YouTube, Bluesky & more.
 
-### Detailed Description
+(128 characters)
+
+### Description
 
 Social Counts reads a list of social media accounts from a CSV file and gathers key metrics for each one — follower counts, last activity dates, and account status — across 8 platforms.
 
@@ -20,201 +35,191 @@ SUPPORTED PLATFORMS
 - X / Twitter — follower count, last post date, account status
 - Instagram — follower count, privacy status
 - Facebook — follower and like counts
-- YouTube — subscriber count, last upload date (supports API key or Google OAuth2)
+- YouTube — subscriber count (via page or the optional YouTube Data API with an API key or Google sign-in)
 - LinkedIn — follower count
-- Bluesky — followers, following, post count (via AT Protocol API)
-- Wikipedia — page existence, last revision date, watchers count (with Enterprise API)
-- Websites — accessibility check (HTTP HEAD/GET)
+- Bluesky — followers, following, post count (via the public AT Protocol API)
+- Wikipedia — page existence, last revision date, and watchers count (with the optional Wikimedia Enterprise API)
+- Websites — reachability check
 
 HOW IT WORKS
-1. Click the extension icon to open the dashboard
-2. Upload your CSV file with Member, Platform, and Username columns
-3. Click Check to validate, then Start Processing
-4. View results in a table and download as CSV
+1. Click the Social Counts icon in the toolbar, then Open Dashboard
+2. Choose a CSV file with Member, Platform, and Username columns
+3. Click Check to validate it, then Start Processing
+4. View the results table and download it as a CSV
 
 DATABASE
-- Create named databases to store results across runs
-- Track "already existing" entries and "change from first lookup" over time
-- Full CRUD management: create, rename, set default, delete
+- Create named databases that keep results across runs
+- See which accounts were already tracked and how follower counts changed since the first lookup
+- Create, rename, set a default, or delete databases
 - Export any database as JSON, CSV, or SQL
-- Import a previously exported JSON or CSV file to restore or merge a database
+- Import a JSON or CSV export to restore or merge a database
 
 REPORTS
-- Summary of the last run: success count, errors, skipped, and not-obtained
-- Detailed issues table with per-entry error information
-- Download a filtered CSV of failed entries for easy re-run
+- Summary of the last run: successes, errors, skipped, and not-obtained
+- Issues table with the error for each failed entry
+- Download a CSV of only the failed entries to re-run them
 
 STATISTICS
-- Per-platform stats table: item count, timing, success/error/skip rates
-- Top 10 by follower count, filterable by platform and chamber (Sen./Rep.)
-- Top 10 by growth percentage (when multiple runs are stored)
-- Save a full statistics report as a text file
+- Per-platform table: item count, time taken, success/error/skip rates
+- Top 10 by follower count, filterable by platform and chamber (Senate/House)
+- Top 10 by growth percentage when a database has more than one run
+- Save the statistics as a text report
 
 YOUTUBE DATA API (OPTIONAL)
-- Two authentication methods: Google Sign-In (OAuth2) or API Key
-- Faster and more reliable than tab-based scraping
-- Automatic detection of API configuration issues with helpful error messages
+- Sign in with Google (OAuth2, read-only) or use your own API key
+- Faster and more reliable than reading YouTube pages
+- Clear guidance when your Google Cloud project isn't set up correctly
 
 WIKIMEDIA ENTERPRISE API (OPTIONAL)
-- Enhanced Wikipedia lookups with watchers count and structured metadata
-- Automatic token management (24-hour access tokens, 90-day refresh tokens)
-- Falls back to free MediaWiki API if Enterprise API is unavailable
-- Free tier includes 50,000 requests per month
+- Wikipedia lookups with watchers count and richer article data
+- Tokens refresh automatically
+- Falls back to the free MediaWiki API when the Enterprise API is unavailable
+- Uses your own Wikimedia Enterprise account (free tier: 50,000 requests per month)
 
-PROCESSING FEATURES
-- Real-time progress bar with ETA in days/hours/minutes
-- Per-platform rate-limit delays with auto-increase on detection
-- Stop and resume processing at any point
-- Download partial results during a run
-- Verbose log file option for troubleshooting
+PROCESSING
+- Live progress bar with estimated time remaining
+- Per-platform delays that increase automatically when a site starts rate-limiting
+- Stop and resume at any point; download partial results mid-run
+- Optional detailed log file for troubleshooting
 
 QUICK ACCESS POPUP
 - Stop, Save, and Resume controls without opening the dashboard
-- Status indicator shows processing state
+- Shows whether processing is running
 
-Built for researchers, advocacy organizations, congressional offices, and anyone who needs to track social media presence across multiple accounts and platforms.
+PRIVACY & SECURITY
+- No account with the developer, no analytics, no tracking
+- Your CSVs, results, and databases stay in your browser
+- The extension contacts only the social media sites and public APIs needed for each lookup, plus the websites listed in your CSV
+- Profile links in a CSV are opened only on the matching platform's own site, and website checks never reach your local network
 
-All processing happens locally in your browser. No data is sent to any external server. See the privacy policy for full details.
+Built for researchers, advocacy organizations, congressional offices, and anyone who tracks social media presence across many accounts and platforms.
 
-### Version
-1.6.0
-
----
-
-## Category & Tags
+See the privacy policy for full details.
 
 ### Category
-Productivity
+**Tools** (the store allows one category)
 
-### Additional Category (optional)
-Social & Communication
-
-### Tags
-social media, followers, analytics, CSV, tracking, Twitter, Instagram, YouTube, Bluesky, Facebook, LinkedIn, Wikipedia
+Alternatives if preferred: Workflow & Planning, or Social Media & Networking.
 
 ### Language
 English
 
 ---
 
-## Icons & Graphics
+## Graphics
 
-### Store Icon (128x128 PNG, required)
-File: `icons/icon128.png`
+### Store icon (128x128 PNG, required)
+`icons/icon128.png`
 
-### Screenshots (1280x800 or 640x400 PNG/JPG, at least 1 required, up to 5)
+### Screenshots (1280x800 or 640x400, at least 1, up to 5)
 
-Recommended screenshots to capture:
+Suggested shots, in order:
 
-1. **Dashboard Welcome Screen** — The initial landing page with the "Get Started" button and feature overview
-2. **Options & Settings** — The setup tab showing login status, Bluesky credentials, YouTube API configuration, rate limiting, and file settings
-3. **Processing in Progress** — The progress bar at ~50% with live log entries showing results for different platforms
-4. **Results Table** — The completed results table showing members, platforms, follower counts, and statuses
-5. **Database & Statistics** — The database management tab or statistics tab showing platform stats and top 10 rankings
+1. **Setup tab** — login status, optional API cards (YouTube, Wikimedia Enterprise), rate limiting, and file selection
+2. **Processing in progress** — progress bar around 50% with live log entries across several platforms
+3. **Results table** — completed results with members, platforms, follower counts, and statuses
+4. **Database tab** — a database selected with entry/run counts and the Import and Export sections
+5. **Statistics tab** — per-platform stats and Top 10 rankings
 
-Screenshot dimensions: 1280x800 (preferred) or 640x400
+Use sample or public accounts only, and make sure no saved credentials are visible.
 
-### Promotional Images (optional)
-- Small promo tile: 440x280 PNG
-- Marquee promo tile: 1400x560 PNG
+### Promotional images (optional)
+- Small promo tile: 440x280
+- Marquee promo tile: 1400x560
 
 ---
 
-## Privacy
+## Privacy Tab
 
-### Single Purpose Description
-This extension gathers follower counts, account status, and activity dates from social media profiles listed in a user-provided CSV file.
+### Single purpose description
+Gathers follower counts, account status, and activity dates for the social media accounts listed in a user-provided CSV file, and stores and reports on the results locally.
 
-### Permission Justifications
+### Permission justifications
 
 | Permission | Justification |
 |---|---|
-| `storage` | Save user settings (rate-limit delays, Bluesky credentials, YouTube API credentials, Wikimedia Enterprise credentials, file defaults), resume state for interrupted runs, partial results, and database collections |
-| `cookies` | Read-only check of whether the user is logged into each social media platform (X, Instagram, Facebook, YouTube, LinkedIn). No cookies are created, modified, or deleted |
-| `tabs` | Open social media profile pages in background tabs to scrape publicly visible follower counts and account data. Tabs are closed immediately after extraction |
-| `scripting` | Inject content scripts into loaded profile pages to extract follower counts and other data from the page DOM |
-| `downloads` | Save output files (CSV results, JSON/CSV/SQL database exports, log files, statistics reports) to the user's download folder |
-| `identity` | Initiate the optional Google OAuth2 sign-in flow for YouTube Data API access. Opens a Google sign-in window; no identity data is collected by the extension |
+| `storage` | Saves the user's settings (per-platform delays, file name defaults, optional API credentials), resume state for interrupted runs, and partial results. Nothing is synced or sent to the developer. |
+| `cookies` | Reads, without changing, whether login cookies exist for X, Instagram, Facebook, YouTube/Google, and LinkedIn, so the dashboard can show "Logged In" or "Not Logged In" for each. Cookie values are never stored or transmitted. |
+| `tabs` | Opens each profile from the user's CSV in a background tab, waits for it to load, asks the extension's content script for the follower count, and closes the tab. |
+| `scripting` | Scrolls an X (Twitter) profile tab once when the latest post date hasn't loaded yet, so it can be read. Used only on tabs the extension opened itself. |
+| `downloads` | Saves files the user asks for: results CSV, database exports (JSON/CSV/SQL), issues CSV, statistics report, and log file. |
+| `identity` | Runs the optional Google sign-in (OAuth2, read-only YouTube scope) for the YouTube Data API. Only starts when the user clicks "Sign in with Google". |
 
-### Host Permission Justifications
+### Host permission justifications
 
 | Host | Justification |
 |---|---|
-| `x.com`, `twitter.com` | Load X/Twitter profile pages in background tabs to scrape follower counts |
-| `www.instagram.com` | Load Instagram profile pages in background tabs to scrape follower counts |
-| `www.facebook.com` | Load Facebook pages in background tabs to scrape follower/like counts |
-| `www.youtube.com` | Load YouTube channel pages in background tabs to scrape subscriber counts |
-| `www.linkedin.com` | Load LinkedIn profiles in background tabs to scrape follower counts |
-| `bsky.app`, `public.api.bsky.app` | Call the public Bluesky AT Protocol API to retrieve profile follower counts (no scraping needed) |
-| `en.wikipedia.org` | Call the MediaWiki API to check page existence and last revision date |
-| `www.googleapis.com` | Call the YouTube Data API v3 for subscriber count lookups (optional, user-configured) |
-| `api.enterprise.wikimedia.com` | Call the Wikimedia Enterprise API for Wikipedia article lookups (optional, user-configured) |
-| `auth.enterprise.wikimedia.com` | Authenticate with the Wikimedia Enterprise API to obtain access tokens (optional, user-configured) |
-| `*.house.gov`, `*.senate.gov` | Perform HTTP HEAD/GET requests to verify that congressional member websites are accessible. Website checks for other domains listed in the CSV are made without cookies; private and local-network addresses are refused |
+| `x.com`, `twitter.com` | Read follower counts and the latest post date from X profiles opened by the extension. |
+| `www.instagram.com` | Read follower counts from Instagram profiles opened by the extension. |
+| `www.facebook.com` | Read follower/like counts from Facebook Pages opened by the extension. |
+| `www.youtube.com` | Read subscriber counts from YouTube channel pages when the YouTube Data API isn't configured. |
+| `www.linkedin.com` | Read follower counts from LinkedIn profiles opened by the extension. |
+| `public.api.bsky.app` | Look up Bluesky profiles with the public AT Protocol API. |
+| `en.wikipedia.org` | Check that a Wikipedia article exists and when it was last edited, using the MediaWiki API. |
+| `api.enterprise.wikimedia.com`, `auth.enterprise.wikimedia.com` | Optional: sign in to the user's own Wikimedia Enterprise account and look up articles. |
+| `www.googleapis.com` | Optional: YouTube Data API v3 subscriber lookups with the user's API key or Google sign-in. |
+| `*.house.gov`, `*.senate.gov` | Check that members' official websites listed in the CSV are reachable. These checks send no cookies. |
 
-### Data Usage Disclosures
+Content script note (the content script matches X, Instagram, Facebook, YouTube, and LinkedIn pages): it does nothing on its own. It only reads the page when the extension's background worker sends it a request for a tab the extension opened, and it ignores messages from anywhere else.
 
-For each data type listed in the Chrome Web Store privacy form:
+### Remote code
+**No, I am not using remote code.** All JavaScript is bundled in the package; the extension loads no external scripts, uses no `eval`, and its Content Security Policy is `script-src 'self'`.
 
-| Data Type | Collected? | Details |
+### Data usage
+
+Check these data types:
+
+| Data type | Check? | Why |
 |---|---|---|
-| Personally identifiable information | No | — |
+| Personally identifiable information | No | The CSV lists public social media accounts chosen by the user; nothing about the user is collected. |
 | Health information | No | — |
 | Financial and payment information | No | — |
-| Authentication information | No | Bluesky app passwords, API keys, and Wikimedia Enterprise credentials are stored locally only, never transmitted to developer servers |
+| Authentication information | **Yes** | Optional credentials the user enters (YouTube API key or Google sign-in token, Wikimedia Enterprise username/password and tokens, Bluesky handle and app password) are stored locally. Each is sent only to the service it signs in to (Google or Wikimedia), never to the developer. |
 | Personal communications | No | — |
 | Location | No | — |
-| Web history | No | — |
+| Web history | No | The extension visits only the profiles listed in the user's CSV and records no browsing history. |
 | User activity | No | — |
-| Website content | Yes | Publicly visible social media profile data (follower counts, post dates) is read from profile pages. This data is processed locally and never transmitted externally |
+| Website content | **Yes** | Public profile data (follower counts, post dates, account status) is read from the profile pages the extension opens, and kept locally in the user's browser. |
 
-### Certifications
-- [x] This extension does not sell user data to third parties
-- [x] This extension does not use or transfer user data for purposes unrelated to its core functionality
-- [x] This extension does not use or transfer user data to determine creditworthiness or for lending purposes
+Certify all three:
+- [x] I do not sell or transfer user data to third parties, outside of the approved use cases
+- [x] I do not use or transfer user data for purposes that are unrelated to my item's single purpose
+- [x] I do not use or transfer user data to determine creditworthiness or for lending purposes
 
-### Privacy Policy URL
+### Privacy policy URL
 `https://github.com/privaterra/social-counts/blob/main/PRIVACY_POLICY.md`
 
-(Alternatively, host on GitHub Pages: `https://privaterra.github.io/social-counts/PRIVACY_POLICY`)
+(Or host it on GitHub Pages: `https://privaterra.github.io/social-counts/PRIVACY_POLICY`)
 
 ---
 
-## Distribution
+## Distribution Tab
 
-### Visibility
-Public
-
-### Regions
-All regions
-
-### Pricing
-Free
+- **Visibility:** Public
+- **Regions:** All regions
+- **Pricing:** Free
 
 ---
 
 ## Preparing the ZIP Package
 
+Build from the release tag so the package contains exactly the released code:
+
 ```bash
-cd social-counts
-zip -r ../social-counts.zip . \
-  -x ".*" \
-  -x "__MACOSX/*" \
-  -x "*.pem" \
-  -x "tests/*" \
-  -x "INSTALL.md" \
-  -x "README.md" \
-  -x "STORE_LISTING.md" \
-  -x "PRIVACY_POLICY.md" \
-  -x "sample/*"
+git archive v1.6.1 | tar -x -C /tmp/social-counts-build
+```
+```bash
+cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.1.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
 ```
 
-The ZIP must not exceed 100 MB.
+(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.1 is about 46 KB.
 
 ---
 
-## Review Notes (optional field during submission)
+## Notes to Reviewer
 
-Suggested text for the "Notes to reviewer" field:
+Suggested text:
 
-> This extension processes social media profile data entirely within the user's browser. It opens profile pages in background tabs to extract publicly visible follower counts, then closes the tabs. The only outbound API calls are to public endpoints (Bluesky, Wikipedia/MediaWiki, Wikimedia Enterprise, YouTube Data API) and HTTP checks for congressional websites. No user data is collected or transmitted to any server controlled by the developer. The cookies permission is used read-only to show login status. The identity permission is used only for the optional Google OAuth2 sign-in flow for YouTube. The Wikimedia Enterprise API is optional and requires the user to configure their own account credentials.
+> Social Counts reads a CSV of social media accounts chosen by the user and collects public follower counts. For X, Instagram, Facebook, YouTube, and LinkedIn it opens each listed profile in a background tab, reads the count with its content script, and closes the tab; the content script is idle on pages the extension didn't open. Bluesky, Wikipedia, and (optionally) YouTube and Wikimedia Enterprise are looked up through their public APIs. All results stay in the user's browser; nothing is sent to the developer and there is no analytics. The cookies permission is read-only and only shows whether the user is logged in to each platform. The identity permission is used only when the user clicks "Sign in with Google" for the optional YouTube Data API.
+>
+> To test: open the dashboard (toolbar icon → Open Dashboard → Get Started), choose `sample/sample-input.csv` from the repository (https://github.com/privaterra/social-counts), click Check, then Start Processing. Bluesky, Wikipedia, and website rows work without logging in to anything. The optional API settings need no credentials for this test.
