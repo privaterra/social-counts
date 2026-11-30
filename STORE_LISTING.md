@@ -1,18 +1,19 @@
 # Chrome Web Store Listing — Submission Reference
 
-Everything needed to submit Social Counts v1.6.0 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
+Everything needed to submit Social Counts v1.6.1 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
 
-Last reviewed for submission: 2026-11-30 (v1.6.0).
+Last reviewed for submission: 2026-11-30 (v1.6.1).
 
 ---
 
 ## Pre-submission Checklist
 
-- [ ] **Remove the unused `https://bsky.app/*` host permission** from `manifest.json`. The extension only calls `public.api.bsky.app`; reviewers reject items that request permissions they don't use. This needs a new version (e.g. 1.6.1) and a rebuilt ZIP.
+- [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
+- [ ] Tag `v1.6.1` and create its GitHub release
 - [ ] Run the manual checks from the release test plan in Chrome (a run across every platform, database import, YouTube Google sign-in, Wikimedia Enterprise login, exported CSV in Excel/Sheets)
 - [ ] Capture 1–5 screenshots at 1280x800 (see [Graphics](#graphics))
 - [ ] Confirm the privacy policy URL loads publicly
-- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.0.zip` can be attached to the GitHub release
+- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.1.zip` can be attached to the GitHub release
 
 ---
 
@@ -154,7 +155,6 @@ Gathers follower counts, account status, and activity dates for the social media
 | `www.youtube.com` | Read subscriber counts from YouTube channel pages when the YouTube Data API isn't configured. |
 | `www.linkedin.com` | Read follower counts from LinkedIn profiles opened by the extension. |
 | `public.api.bsky.app` | Look up Bluesky profiles with the public AT Protocol API. |
-| `bsky.app` | Not currently used — remove before submitting (see checklist). |
 | `en.wikipedia.org` | Check that a Wikipedia article exists and when it was last edited, using the MediaWiki API. |
 | `api.enterprise.wikimedia.com`, `auth.enterprise.wikimedia.com` | Optional: sign in to the user's own Wikimedia Enterprise account and look up articles. |
 | `www.googleapis.com` | Optional: YouTube Data API v3 subscriber lookups with the user's API key or Google sign-in. |
@@ -206,13 +206,13 @@ Certify all three:
 Build from the release tag so the package contains exactly the released code:
 
 ```bash
-git archive v1.6.0 | tar -x -C /tmp/social-counts-build
+git archive v1.6.1 | tar -x -C /tmp/social-counts-build
 ```
 ```bash
-cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.0.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
+cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.1.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
 ```
 
-(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.0 is about 46 KB.
+(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.1 is about 46 KB.
 
 ---
 
