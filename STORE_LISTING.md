@@ -113,15 +113,61 @@ English
 
 ### Screenshots (1280x800 or 640x400, at least 1, up to 5)
 
-Suggested shots, in order:
+Plan checked against the v1.6.2 dashboard on 2026-11-30.
 
-1. **Setup tab** — login status, optional API cards (YouTube, Wikimedia Enterprise), rate limiting, and file selection
-2. **Processing in progress** — progress bar around 50% with live log entries across several platforms
-3. **Results table** — completed results with members, platforms, follower counts, and statuses
-4. **Database tab** — a database selected with entry/run counts and the Import and Export sections
-5. **Statistics tab** — per-platform stats and Top 10 rankings
+#### Set up before capturing
 
-Use sample or public accounts only, and make sure no saved credentials are visible.
+1. **Clean Chrome profile.** Load the release ZIP (unzipped) with **Load unpacked**, so no personal extensions, bookmarks or history show.
+2. **Sign in** to X, Instagram, Facebook, YouTube and LinkedIn in that profile. Otherwise the top of the Setup tab is a column of red "Not Logged In" badges, and scraped rows come back "Not Obtained".
+3. **Leave Wikimedia Enterprise disabled.** When it's enabled, its card shows your account email.
+4. **Demo CSV, about 12–15 rows:**
+   - Public officials' official accounts across all platforms; extend `sample/sample-input.csv`.
+   - Avoid personal Facebook profiles and private Instagram accounts; they return "Not Obtained".
+   - Keep member names short where you can, because long names wrap onto 3–4 lines in the results table.
+5. **Leave Rate Limiting on** (the defaults). In a test run with throttling off, Wikipedia answered `HTTP 429` (too many requests).
+   - Before capturing, check that no row's **Status** reads `HTTP 429`. Known bug: those rows still count as `ok` in Process Status and Statistics.
+6. **Create a database** (e.g. "119th Congress"), select it on the Setup tab, then run the CSV so the Database tab has entries and a run.
+
+#### How to capture at exactly 1280x800
+
+The dashboard content is a narrow centred column (800 px wide), so a plain 1280x800 window is mostly empty margin, and small text is hard to read in the store's thumbnails. Capture at **125% zoom**:
+
+1. Open DevTools (`F12`), then turn on the device toolbar (`Ctrl+Shift+M` / `Cmd+Shift+M`).
+2. Choose **Responsive** and set **1024 × 640** with a device pixel ratio of **1.25** (add it under the toolbar's ⋮ menu → *Add device pixel ratio* if it isn't shown).
+3. Scroll to the framing below, then open the command menu (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run **Capture screenshot**. The PNG is exactly 1280x800, with no browser chrome.
+
+#### Shots, in order
+
+The first screenshot is the one the store shows largest, so lead with results.
+
+| # | Screen | Framing | What it shows |
+|---|---|---|---|
+| 1 | **Setup → Processing Status + Results** (after a run) | Scroll so the "Processing Status" card (100%, "Done", green log lines) is at the top, with the first rows of the Results table below it | The core job: a CSV turned into follower counts across platforms |
+| 2 | **Setup → Processing Status, mid-run** | Start a run and capture at roughly 40–60%, with the progress bar, ETA and several platforms in the log | Live progress, ETA and per-entry status |
+| 3 | **Statistics tab** | Top of the tab: Platform Statistics table, plus the start of Top 10 Rankings | Per-platform success rates and rankings |
+| 4 | **Setup → Login Status** | Top of the Setup tab: all badges green, Bluesky shows "Public API" | Which platforms are ready, at a glance |
+| 5 | **Database tab** | The demo database selected, so entry and run counts show, with the Import Database card below | Tracking results over time; import and export |
+
+Not worth a slot:
+- The welcome screen: it's a logo and one button.
+- The toolbar popup: 360 px wide, so it would need pasting onto a 1280x800 background. It's better saved for a promo tile.
+- The Top 10 *growth* table: it stays empty until a database has runs on different days with changed counts.
+
+#### Known layout issues that show in screenshots
+
+These are optional fixes before capturing. Without them, the screenshots are still usable.
+
+- **Results table:** member names and usernames wrap onto several lines, and follower counts have no thousands separators (`2211198`).
+- **Platform Statistics table:** too wide for the column, so it shows a horizontal scrollbar and cuts off the "% Errors" column.
+
+Both come from `.container.wide { max-width: 800px; }` in `dashboard/dashboard.css`. Widening it, for example to 1100px, and formatting counts would fix them.
+
+#### Final check for every image
+
+- No API key, password, email address or personal account visible
+- Only public officials' official accounts in the data
+- 1280x800 (or 640x400), PNG or JPEG
+- Versions shown match the submission (the header badge reads **v1.6.2**)
 
 ### Promotional images (optional)
 - Small promo tile: 440x280
