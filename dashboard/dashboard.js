@@ -1,5 +1,11 @@
 import { parseCSV, validateCSV, toCSV } from '../lib/csv.js';
 import { getSettings, saveSetting, saveSettings } from '../lib/storage.js';
+import {
+  listCollections, createCollection, deleteCollection, renameCollection,
+  setDefaultCollection, getDefaultCollection, upsertEntry, getEntry,
+  getCollectionEntries, getCollectionEntryCount, saveRun, getLastRun, getRuns,
+  exportAsJSON, exportAsCSV, exportAsSQL, importFromCSV, importFromJSON,
+} from '../lib/database.js';
 
 let csvContent = null;
 let parsedEntries = [];
@@ -10,8 +16,12 @@ let isResuming = false;
 let resumeSkipIndices = [];
 let logFileBuffer = [];
 let logEnabled = false;
+let activeCollection = '';
+let lastRunSummary = null;
+let lastPlatformTimings = null;
 
 const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
 const show = (el) => { el.style.display = ''; };
 const hide = (el) => { el.style.display = 'none'; };
 
@@ -39,6 +49,13 @@ async function init() {
   $('#output-file-name').value = settings.defaultOutputFileName;
   $('#bsky-handle').value = settings.blueskyHandle;
   $('#bsky-password').value = settings.blueskyAppPassword;
+  $('#youtube-api-key').value = settings.youtubeApiKey || '';
+  $('#yt-oauth-client-id').value = settings.youtubeOAuthClientId || '';
+
+  const ytMethod = settings.youtubeAuthMethod || 'apikey';
+  $(`#yt-method-${ytMethod}`).checked = true;
+  updateYouTubeAuthVisibility();
+  updateYouTubeOAuthStatus(settings);
 
   $('#throttle-enabled').checked = settings.throttleEnabled !== false;
   const delays = settings.platformDelays || {};
@@ -60,6 +77,16 @@ async function init() {
   } else {
     updateBlueskyStatus(false);
   }
+
+  $('#wme-enabled').checked = settings.wmeEnabled === true;
+  $('#wme-username').value = settings.wmeUsername || '';
+  $('#wme-password').value = settings.wmePassword || '';
+  updateWmeVisibility();
+  updateWmeTokenStatus(settings);
+  updateWmeStatusBadge(settings);
+
+  activeCollection = settings.defaultCollection || '';
+  await refreshDbSelectors();
 
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('action') === 'resume') {
@@ -85,6 +112,19 @@ function bindEvents() {
     $('#welcome-screen').classList.remove('active');
     $('#options-screen').classList.add('active');
   });
+
+  // Tab navigation
+  for (const btn of $$('.tab-btn')) {
+    btn.addEventListener('click', () => {
+      $$('.tab-btn').forEach(b => b.classList.remove('active'));
+      $$('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      $(`#${btn.dataset.tab}`).classList.add('active');
+      if (btn.dataset.tab === 'tab-database') refreshDbManagement();
+      if (btn.dataset.tab === 'tab-report') refreshReport();
+      if (btn.dataset.tab === 'tab-statistics') refreshStatistics();
+    });
+  }
 
   $('#btn-refresh-login').addEventListener('click', checkLogins);
   $('#btn-save-bsky').addEventListener('click', saveBlueskyCredentials);
@@ -117,7 +157,53 @@ function bindEvents() {
     }
   });
 
-  chrome.runtime.onMessage.addListener((message) => {
+  // YouTube API
+  $('#btn-save-yt-key').addEventListener('click', saveYouTubeApiKey);
+  $('#btn-validate-yt-key').addEventListener('click', validateYouTubeKey);
+  $('#btn-yt-oauth-login').addEventListener('click', youtubeOAuthLogin);
+  $('#btn-save-yt-oauth').addEventListener('click', saveYouTubeOAuthSettings);
+  for (const radio of $$('input[name="yt-auth-method"]')) {
+    radio.addEventListener('change', updateYouTubeAuthVisibility);
+  }
+
+  // Wikimedia Enterprise API
+  $('#wme-enabled').addEventListener('change', updateWmeVisibility);
+  $('#btn-save-wme').addEventListener('click', saveWmeCredentials);
+  $('#btn-refresh-wme').addEventListener('click', refreshWmeToken);
+
+  // Database selector on setup tab
+  $('#db-select').addEventListener('change', () => {
+    activeCollection = $('#db-select').value;
+    saveSetting('defaultCollection', activeCollection);
+  });
+  $('#btn-db-new').addEventListener('click', createNewDb);
+
+  // Database management tab
+  $('#db-manage-select').addEventListener('change', refreshDbInfo);
+  $('#btn-db-create').addEventListener('click', createNewDb);
+  $('#btn-db-rename').addEventListener('click', renameDb);
+  $('#btn-db-set-default').addEventListener('click', setDbDefault);
+  $('#btn-db-delete').addEventListener('click', deleteDb);
+  $('#btn-export-json').addEventListener('click', () => exportDb('json'));
+  $('#btn-export-csv').addEventListener('click', () => exportDb('csv'));
+  $('#btn-export-sql').addEventListener('click', () => exportDb('sql'));
+
+  // Database import
+  $('#import-file-picker').addEventListener('change', updateImportButton);
+  $('#import-db-target').addEventListener('change', updateImportButton);
+  $('#btn-import-db').addEventListener('click', importDb);
+  $('#btn-import-db-new').addEventListener('click', createNewImportDb);
+
+  // Report tab
+  $('#btn-download-issues').addEventListener('click', downloadIssuesCsv);
+
+  // Statistics tab
+  $('#top10-platform').addEventListener('change', renderTop10);
+  $('#top10-chamber').addEventListener('change', renderTop10);
+  $('#btn-save-stats').addEventListener('click', saveStatisticsReport);
+
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (sender.id !== chrome.runtime.id || sender.tab) return;
     if (message.action === 'progressUpdate') {
       if (message.logLines && message.logLines.length > 0) {
         logFileBuffer.push(...message.logLines);
@@ -133,11 +219,436 @@ function bindEvents() {
         }
         processingResults = buildFullResults();
         autoSaveResults(message.current, message.total);
+        if (activeCollection && message.entry && message.entry._index != null) {
+          storeEntryInDb(message.entry);
+        }
       }
     }
   });
 }
 
+// === YouTube API ===
+function updateYouTubeAuthVisibility() {
+  const method = document.querySelector('input[name="yt-auth-method"]:checked')?.value || 'apikey';
+  $('#yt-oauth-section').style.display = method === 'oauth2' ? '' : 'none';
+  $('#yt-apikey-section').style.display = method === 'apikey' ? '' : 'none';
+
+  try {
+    const redirectURL = chrome.identity.getRedirectURL();
+    $('#yt-redirect-url').textContent = redirectURL;
+  } catch {
+    $('#yt-redirect-url').textContent = '(unable to determine — load as Chrome extension)';
+  }
+}
+
+function updateYouTubeOAuthStatus(settings) {
+  const statusEl = $('#yt-oauth-status');
+  if (settings.youtubeAuthMethod === 'oauth2' && settings.youtubeOAuthToken) {
+    statusEl.textContent = 'Signed in';
+    statusEl.style.color = 'var(--success)';
+  } else {
+    statusEl.textContent = '';
+  }
+}
+
+async function saveYouTubeApiKey() {
+  const key = $('#youtube-api-key').value.trim();
+  await saveSettings({ youtubeApiKey: key, youtubeAuthMethod: 'apikey' });
+  const msgEl = $('#youtube-api-msg');
+  msgEl.className = 'msg show success';
+  msgEl.textContent = key ? 'YouTube API key saved.' : 'YouTube API key cleared.';
+  setTimeout(() => msgEl.classList.remove('show'), 3000);
+}
+
+async function validateYouTubeKey() {
+  const key = $('#youtube-api-key').value.trim();
+  const msgEl = $('#youtube-api-msg');
+  if (!key) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = 'Enter an API key first.';
+    setTimeout(() => msgEl.classList.remove('show'), 3000);
+    return;
+  }
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Validating...';
+  const result = await chrome.runtime.sendMessage({ action: 'validateYouTubeKey', apiKey: key });
+  if (result.valid) {
+    msgEl.className = 'msg show success';
+    msgEl.textContent = result.warning ? result.warning : 'API key is valid.';
+  } else {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = result.error;
+    if (result.needsOAuth) {
+      $('#yt-method-oauth2').checked = true;
+      updateYouTubeAuthVisibility();
+    }
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 8000);
+}
+
+async function youtubeOAuthLogin() {
+  const clientId = $('#yt-oauth-client-id').value.trim();
+  const msgEl = $('#youtube-api-msg');
+  if (!clientId) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = 'Enter your OAuth2 Client ID first.';
+    setTimeout(() => msgEl.classList.remove('show'), 3000);
+    return;
+  }
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Opening Google Sign-In...';
+
+  const result = await chrome.runtime.sendMessage({ action: 'youtubeOAuthLogin', clientId });
+  if (result.success) {
+    msgEl.className = 'msg show success';
+    msgEl.textContent = 'Signed in successfully. YouTube API access is now active.';
+    await saveSetting('youtubeOAuthClientId', clientId);
+    const settings = await getSettings();
+    updateYouTubeOAuthStatus(settings);
+  } else {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = `Sign-in failed: ${result.error}`;
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 5000);
+}
+
+async function saveYouTubeOAuthSettings() {
+  const clientId = $('#yt-oauth-client-id').value.trim();
+  await saveSettings({
+    youtubeOAuthClientId: clientId,
+    youtubeAuthMethod: 'oauth2',
+  });
+  const msgEl = $('#youtube-api-msg');
+  msgEl.className = 'msg show success';
+  msgEl.textContent = 'OAuth2 settings saved. Click "Sign in with Google" to authenticate.';
+  setTimeout(() => msgEl.classList.remove('show'), 3000);
+}
+
+// === Wikimedia Enterprise API ===
+function updateWmeStatusBadge(settings) {
+  const badge = $('#wme-api-status');
+  if (!badge) return;
+  if (settings.wmeEnabled && settings.wmeAccessToken) {
+    badge.textContent = 'Active';
+    badge.className = 'status-badge logged-in';
+  } else if (settings.wmeEnabled) {
+    badge.textContent = 'No Token';
+    badge.className = 'status-badge logged-out';
+  } else {
+    badge.textContent = 'Disabled';
+    badge.className = 'status-badge';
+  }
+}
+
+function updateWmeVisibility() {
+  const enabled = $('#wme-enabled').checked;
+  $('#wme-credentials-section').style.display = enabled ? '' : 'none';
+}
+
+function updateWmeTokenStatus(settings) {
+  const statusEl = $('#wme-token-status');
+  if (!statusEl) return;
+  if (settings.wmeEnabled && settings.wmeAccessToken && settings.wmeTokenObtainedAt) {
+    const expiryMs = settings.wmeTokenObtainedAt + (settings.wmeTokenExpiresIn * 1000);
+    const now = Date.now();
+    if (now < expiryMs) {
+      const hoursLeft = Math.round((expiryMs - now) / 3600000);
+      statusEl.textContent = `Token valid (expires in ~${hoursLeft}h). Auto-refreshes during processing.`;
+      statusEl.style.color = 'var(--success)';
+    } else {
+      statusEl.textContent = 'Token expired. Click "Refresh Token" or it will auto-refresh on next run.';
+      statusEl.style.color = 'var(--warning, orange)';
+    }
+  } else if (settings.wmeEnabled && settings.wmeUsername) {
+    statusEl.textContent = 'No active token. Save & Validate to log in.';
+    statusEl.style.color = '';
+  } else {
+    statusEl.textContent = '';
+  }
+}
+
+async function saveWmeCredentials() {
+  const username = $('#wme-username').value.trim();
+  const password = $('#wme-password').value.trim();
+  const enabled = $('#wme-enabled').checked;
+  const msgEl = $('#wme-api-msg');
+
+  if (!enabled) {
+    await saveSettings({ wmeEnabled: false });
+    msgEl.className = 'msg show info';
+    msgEl.textContent = 'Wikimedia Enterprise API disabled.';
+    setTimeout(() => msgEl.classList.remove('show'), 3000);
+    return;
+  }
+
+  if (!username || !password) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = 'Enter both username and password.';
+    setTimeout(() => msgEl.classList.remove('show'), 3000);
+    return;
+  }
+
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Validating credentials...';
+
+  const result = await chrome.runtime.sendMessage({
+    action: 'validateWmeCredentials', username, password,
+  });
+
+  if (result.valid) {
+    msgEl.className = 'msg show success';
+    msgEl.textContent = 'Credentials valid. Access token obtained. Wikimedia Enterprise API is active.';
+    const settings = await getSettings();
+    updateWmeTokenStatus(settings);
+    updateWmeStatusBadge(settings);
+  } else {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = `Validation failed: ${result.error}`;
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 8000);
+}
+
+async function refreshWmeToken() {
+  const msgEl = $('#wme-api-msg');
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Refreshing token...';
+
+  const result = await chrome.runtime.sendMessage({ action: 'refreshWmeToken' });
+  if (result.success) {
+    msgEl.className = 'msg show success';
+    msgEl.textContent = 'Token refreshed successfully.';
+    const settings = await getSettings();
+    updateWmeTokenStatus(settings);
+  } else {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = `Refresh failed: ${result.error}`;
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 5000);
+}
+
+// === Database ===
+async function refreshDbSelectors() {
+  const collections = await listCollections();
+  const defCol = await getDefaultCollection();
+
+  for (const sel of ['#db-select', '#db-manage-select']) {
+    const select = $(sel);
+    const current = select.value;
+    const opts = sel === '#db-select'
+      ? '<option value="">-- None (don\'t save to database) --</option>'
+      : '<option value="">-- Select --</option>';
+    select.innerHTML = opts + collections.map(c =>
+      `<option value="${esc(c.name)}"${c.isDefault ? ' class="default-opt"' : ''}>${esc(c.name)}${c.isDefault ? ' (default)' : ''}</option>`
+    ).join('');
+    if (current) select.value = current;
+  }
+
+  if (activeCollection) {
+    $('#db-select').value = activeCollection;
+  } else if (defCol) {
+    activeCollection = defCol.name;
+    $('#db-select').value = defCol.name;
+    await saveSetting('defaultCollection', defCol.name);
+  }
+}
+
+async function createNewDb() {
+  const name = prompt('Enter a name for the new database:');
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  try {
+    await createCollection(trimmed);
+    activeCollection = trimmed;
+    await saveSetting('defaultCollection', trimmed);
+    await refreshDbSelectors();
+    $('#db-select').value = trimmed;
+    $('#db-manage-select').value = trimmed;
+    refreshDbInfo();
+  } catch (e) {
+    alert(`Failed to create database: ${e.message}`);
+  }
+}
+
+async function refreshDbManagement() {
+  await refreshDbSelectors();
+  await refreshImportSelector();
+  refreshDbInfo();
+}
+
+async function refreshDbInfo() {
+  const name = $('#db-manage-select').value;
+  const hasSelection = !!name;
+  $('#btn-db-rename').disabled = !hasSelection;
+  $('#btn-db-set-default').disabled = !hasSelection;
+  $('#btn-db-delete').disabled = !hasSelection;
+  $('#btn-export-json').disabled = !hasSelection;
+  $('#btn-export-csv').disabled = !hasSelection;
+  $('#btn-export-sql').disabled = !hasSelection;
+
+  if (!hasSelection) {
+    hide($('#db-info'));
+    return;
+  }
+
+  const entryCount = await getCollectionEntryCount(name);
+  const runs = await getRuns(name);
+  const collections = await listCollections();
+  const col = collections.find(c => c.name === name);
+
+  $('#db-entry-count').textContent = entryCount;
+  $('#db-run-count').textContent = runs.length;
+  $('#db-is-default').textContent = col?.isDefault ? 'Yes' : 'No';
+  show($('#db-info'));
+}
+
+async function renameDb() {
+  const oldName = $('#db-manage-select').value;
+  if (!oldName) return;
+  const newName = prompt(`Rename "${oldName}" to:`, oldName);
+  if (!newName || !newName.trim() || newName.trim() === oldName) return;
+  await renameCollection(oldName, newName.trim());
+  if (activeCollection === oldName) activeCollection = newName.trim();
+  await refreshDbSelectors();
+  $('#db-manage-select').value = newName.trim();
+  refreshDbInfo();
+}
+
+async function setDbDefault() {
+  const name = $('#db-manage-select').value;
+  if (!name) return;
+  await setDefaultCollection(name);
+  await refreshDbSelectors();
+  $('#db-manage-select').value = name;
+  refreshDbInfo();
+}
+
+async function deleteDb() {
+  const name = $('#db-manage-select').value;
+  if (!name) return;
+  if (!confirm(`Delete database "${name}" and all its entries? This cannot be undone.`)) return;
+  await deleteCollection(name);
+  if (activeCollection === name) {
+    activeCollection = '';
+    await saveSetting('defaultCollection', '');
+  }
+  await refreshDbSelectors();
+  refreshDbInfo();
+}
+
+async function exportDb(format) {
+  const name = $('#db-manage-select').value;
+  if (!name) return;
+
+  let content, mimeType, ext;
+  if (format === 'json') {
+    content = await exportAsJSON(name);
+    mimeType = 'application/json';
+    ext = 'json';
+  } else if (format === 'csv') {
+    content = await exportAsCSV(name);
+    mimeType = 'text/csv';
+    ext = 'csv';
+  } else {
+    content = await exportAsSQL(name);
+    mimeType = 'application/sql';
+    ext = 'sql';
+  }
+
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  chrome.downloads.download({ url, filename: `${safeFilename(name)}.${ext}`, saveAs: true });
+}
+
+function updateImportButton() {
+  const hasFile = $('#import-file-picker').files && $('#import-file-picker').files.length > 0;
+  const hasTarget = !!$('#import-db-target').value;
+  $('#btn-import-db').disabled = !(hasFile && hasTarget);
+}
+
+async function createNewImportDb() {
+  const name = prompt('Enter a name for the new database:');
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  try {
+    await createCollection(trimmed);
+    await refreshDbSelectors();
+    await refreshImportSelector();
+    $('#import-db-target').value = trimmed;
+    updateImportButton();
+  } catch (e) {
+    alert(`Failed to create database: ${e.message}`);
+  }
+}
+
+async function refreshImportSelector() {
+  const collections = await listCollections();
+  const sel = $('#import-db-target');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">-- Select database --</option>' +
+    collections.map(c =>
+      `<option value="${esc(c.name)}">${esc(c.name)}${c.isDefault ? ' (default)' : ''}</option>`
+    ).join('');
+  if (current) sel.value = current;
+}
+
+async function importDb() {
+  const target = $('#import-db-target').value;
+  const fileInput = $('#import-file-picker');
+  const msgEl = $('#import-db-msg');
+
+  if (!target || !fileInput.files || !fileInput.files.length) return;
+
+  const file = fileInput.files[0];
+  if (file.size > 50 * 1024 * 1024) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = 'Import failed: file is larger than 50 MB.';
+    return;
+  }
+  const text = await file.text();
+  const isJson = file.name.toLowerCase().endsWith('.json');
+
+  msgEl.className = 'msg show info';
+  msgEl.textContent = 'Importing...';
+
+  try {
+    const collections = await listCollections();
+    if (!collections.find(c => c.name === target)) {
+      await createCollection(target);
+    }
+
+    const result = isJson
+      ? await importFromJSON(target, text)
+      : await importFromCSV(target, text);
+
+    msgEl.className = 'msg show success';
+    msgEl.textContent = `Imported ${result.imported} entries into "${target}"${result.skipped ? ` (${result.skipped} skipped)` : ''}.`;
+    await refreshDbSelectors();
+    await refreshImportSelector();
+    refreshDbInfo();
+  } catch (e) {
+    msgEl.className = 'msg show error';
+    msgEl.textContent = `Import failed: ${e.message}`;
+  }
+  setTimeout(() => msgEl.classList.remove('show'), 8000);
+}
+
+async function storeEntryInDb(entry) {
+  if (!activeCollection) return;
+  try {
+    await upsertEntry(activeCollection, {
+      member: entry.member,
+      platform: entry.platform,
+      username: entry.username,
+      followers: entry.followers,
+      lastPosted: entry.lastPosted,
+      status: entry.status || entry.error,
+      processStatus: entry.processStatus,
+      checkedAt: entry.checkedAt,
+    });
+  } catch {}
+}
+
+// === Logins ===
 async function checkLogins() {
   const badges = document.querySelectorAll('.status-item .status-badge');
   badges.forEach(b => {
@@ -184,6 +695,7 @@ async function saveBlueskyCredentials() {
   setTimeout(() => msgEl.classList.remove('show'), 3000);
 }
 
+// === File Handling ===
 async function checkFile() {
   const fileInput = $('#input-file-picker');
   const msgEl = $('#file-validation-msg');
@@ -365,6 +877,7 @@ function showTempMsg(text, type) {
   setTimeout(() => msgEl.classList.remove('show'), 2500);
 }
 
+// === Processing ===
 async function startProcessing(resume) {
   if (parsedEntries.length === 0) return;
 
@@ -428,7 +941,14 @@ async function startProcessing(resume) {
   hide($('#btn-stop'));
   hide($('#partial-download-row'));
 
-  const { results: newResults, stopped, rateLimitedPlatforms, logBuffer } = response;
+  if (response.error) {
+    addLog(`Processing error: ${response.error}`, 'error');
+  }
+
+  const { results: newResults, stopped, rateLimitedPlatforms, logBuffer, platformTimings, summary } = response;
+
+  lastRunSummary = summary || null;
+  lastPlatformTimings = platformTimings || null;
 
   if (logBuffer && logBuffer.length > 0) {
     const existing = new Set(logFileBuffer);
@@ -439,6 +959,36 @@ async function startProcessing(resume) {
     if (r._index != null) resultMap[r._index] = r;
   }
   processingResults = buildFullResults();
+
+  // Compute per-platform stats from results
+  if (lastPlatformTimings) {
+    for (const r of processingResults) {
+      const p = r.platform?.toLowerCase().trim();
+      const pk = (p === 'twitter' ? 'x' : p) || 'unknown';
+      if (!lastPlatformTimings[pk]) {
+        lastPlatformTimings[pk] = { count: 0, totalMs: 0, errors: 0, ok: 0, notObtained: 0, skipped: 0 };
+      }
+      if (r.processStatus === 'ok') lastPlatformTimings[pk].ok++;
+      else if (r.processStatus === 'error') lastPlatformTimings[pk].errors++;
+      else if (r.processStatus === 'not_obtained') lastPlatformTimings[pk].notObtained++;
+      else if (r.processStatus === 'skipped') lastPlatformTimings[pk].skipped++;
+    }
+  }
+
+  // Save run to database
+  if (activeCollection && summary) {
+    try {
+      await saveRun({
+        collectionName: activeCollection,
+        startedAt: new Date(startTime).toISOString(),
+        completedAt: new Date().toISOString(),
+        inputFile: $('#input-file-name').value,
+        totalEntries: parsedEntries.length,
+        ...summary,
+        platformTimings: lastPlatformTimings,
+      });
+    } catch {}
+  }
 
   if (stopped) {
     const resumeEnabled = $('#resume-enabled').checked;
@@ -579,6 +1129,7 @@ function autoDownloadLog() {
   chrome.downloads.download({ url, filename, saveAs: true });
 }
 
+// === Results Display ===
 function showResults(results) {
   show($('#results-section'));
 
@@ -660,4 +1211,333 @@ function restart() {
   isResuming = false;
   resumeSkipIndices = [];
   logFileBuffer = [];
+}
+
+// === Report ===
+function refreshReport() {
+  if (!lastRunSummary && processingResults.length === 0) {
+    hide($('#report-summary'));
+    hide($('#report-issues-section'));
+    $('#report-hint').textContent = 'Process entries or select a database with run history to see a report.';
+    return;
+  }
+
+  const results = processingResults;
+  const ok = results.filter(r => r.processStatus === 'ok').length;
+  const errors = results.filter(r => r.processStatus === 'error').length;
+  const skipped = results.filter(r => r.processStatus === 'skipped').length;
+  const na = results.filter(r => r.processStatus === 'not_obtained').length;
+
+  $('#report-ok').textContent = ok;
+  $('#report-errors').textContent = errors;
+  $('#report-skipped').textContent = skipped;
+  $('#report-na').textContent = na;
+
+  let meta = `Total processed: ${results.length}`;
+  if (lastRunSummary) {
+    const mins = Math.floor(lastRunSummary.elapsedMs / 60000);
+    const secs = Math.round((lastRunSummary.elapsedMs % 60000) / 1000);
+    meta += ` | Elapsed: ${mins}m ${secs}s`;
+  }
+  meta += ` | Success rate: ${results.length > 0 ? Math.round((ok / results.length) * 100) : 0}%`;
+  $('#report-meta').textContent = meta;
+
+  show($('#report-summary'));
+  $('#report-hint').textContent = '';
+
+  const issues = results.filter(r => r.processStatus !== 'ok');
+  if (issues.length > 0) {
+    show($('#report-issues-section'));
+    renderIssuesTable(issues);
+  } else {
+    hide($('#report-issues-section'));
+  }
+}
+
+function renderIssuesTable(issues) {
+  const container = $('#report-issues-table');
+  const table = document.createElement('table');
+  const headers = ['Member', 'Platform', 'Username', 'Status', 'Issue'];
+
+  const thead = document.createElement('thead');
+  const tr = document.createElement('tr');
+  headers.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    tr.appendChild(th);
+  });
+  thead.appendChild(tr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  for (const r of issues) {
+    const row = document.createElement('tr');
+    [r.member, r.platform, r.username, r.processStatus, r.status || r.error || 'N/A'].forEach(v => {
+      const td = document.createElement('td');
+      td.textContent = v || '';
+      row.appendChild(td);
+    });
+    tbody.appendChild(row);
+  }
+  table.appendChild(tbody);
+  container.replaceChildren(table);
+}
+
+function downloadIssuesCsv() {
+  const issues = processingResults.filter(r => r.processStatus !== 'ok');
+  if (issues.length === 0) return;
+
+  const headers = ['Member', 'Platform', 'Username'];
+  const rows = issues.map(r => ({
+    'Member': r.member,
+    'Platform': r.platform,
+    'Username': r.username,
+  }));
+
+  const csv = toCSV(headers, rows);
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  chrome.downloads.download({ url, filename: 'issues-rerun.csv', saveAs: true });
+}
+
+// === Statistics ===
+function refreshStatistics() {
+  if (!lastPlatformTimings || processingResults.length === 0) {
+    $('#stats-hint').textContent = 'Process entries to generate statistics.';
+    $('#stats-platform-table').replaceChildren();
+    hide($('#stats-save-row'));
+    hide($('#stats-top10-section'));
+    return;
+  }
+
+  $('#stats-hint').textContent = '';
+  renderPlatformStats();
+  populateTop10Platforms();
+  renderTop10();
+  show($('#stats-save-row'));
+  show($('#stats-top10-section'));
+}
+
+function renderPlatformStats() {
+  const container = $('#stats-platform-table');
+  const table = document.createElement('table');
+  const headers = ['Platform', '# Items', 'Time', '# Processed', '# OK', '# Error', '# Not Obtained', '# Skipped', '% Success', '% Errors'];
+
+  const thead = document.createElement('thead');
+  const tr = document.createElement('tr');
+  headers.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    tr.appendChild(th);
+  });
+  thead.appendChild(tr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  const platforms = Object.keys(lastPlatformTimings).sort();
+
+  let totalItems = 0, totalOk = 0, totalErr = 0, totalNa = 0, totalSkip = 0, totalMs = 0;
+
+  for (const p of platforms) {
+    const t = lastPlatformTimings[p];
+    const total = t.ok + t.errors + t.notObtained + t.skipped;
+    const pctOk = total > 0 ? Math.round((t.ok / total) * 100) : 0;
+    const pctErr = total > 0 ? Math.round((t.errors / total) * 100) : 0;
+    const timeStr = formatMs(t.totalMs);
+
+    totalItems += total;
+    totalOk += t.ok;
+    totalErr += t.errors;
+    totalNa += t.notObtained;
+    totalSkip += t.skipped;
+    totalMs += t.totalMs;
+
+    const row = document.createElement('tr');
+    [p, total, timeStr, t.count, t.ok, t.errors, t.notObtained, t.skipped, `${pctOk}%`, `${pctErr}%`].forEach((v, idx) => {
+      const td = document.createElement('td');
+      td.textContent = v;
+      if (idx > 0) td.className = 'num';
+      row.appendChild(td);
+    });
+    tbody.appendChild(row);
+  }
+
+  const totalRow = document.createElement('tr');
+  totalRow.style.fontWeight = '600';
+  const totalPctOk = totalItems > 0 ? Math.round((totalOk / totalItems) * 100) : 0;
+  const totalPctErr = totalItems > 0 ? Math.round((totalErr / totalItems) * 100) : 0;
+  ['TOTAL', totalItems, formatMs(totalMs), totalItems, totalOk, totalErr, totalNa, totalSkip, `${totalPctOk}%`, `${totalPctErr}%`].forEach((v, idx) => {
+    const td = document.createElement('td');
+    td.textContent = v;
+    if (idx > 0) td.className = 'num';
+    totalRow.appendChild(td);
+  });
+  tbody.appendChild(totalRow);
+
+  table.appendChild(tbody);
+  container.replaceChildren(table);
+}
+
+function formatMs(ms) {
+  if (ms < 1000) return `${ms}ms`;
+  const secs = Math.round(ms / 1000);
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  const remSecs = secs % 60;
+  return `${mins}m ${remSecs}s`;
+}
+
+function populateTop10Platforms() {
+  const sel = $('#top10-platform');
+  const platforms = Object.keys(lastPlatformTimings || {}).sort();
+  sel.innerHTML = '<option value="all">All Platforms</option>' +
+    platforms.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+}
+
+function parseChamber(member) {
+  if (!member) return 'other';
+  const m = member.trim();
+  if (m.startsWith('Sen.') || m.startsWith('Senator ')) return 'sen';
+  if (m.startsWith('Rep.') || m.startsWith('Representative ')) return 'rep';
+  return 'other';
+}
+
+function renderTop10() {
+  const platform = $('#top10-platform').value;
+  const chamber = $('#top10-chamber').value;
+
+  let filtered = processingResults.filter(r => r.processStatus === 'ok');
+  if (platform !== 'all') {
+    filtered = filtered.filter(r => {
+      const p = r.platform?.toLowerCase().trim();
+      return p === platform || (platform === 'x' && p === 'twitter');
+    });
+  }
+  if (chamber !== 'all') {
+    filtered = filtered.filter(r => parseChamber(r.member) === chamber);
+  }
+
+  // Top 10 by follower count
+  const withFollowers = filtered
+    .filter(r => r.followers && r.followers !== 'N/A' && !isNaN(Number(r.followers)))
+    .sort((a, b) => Number(b.followers) - Number(a.followers))
+    .slice(0, 10);
+
+  renderRankTable($('#top10-counts-table'), ['Rank', 'Member', 'Platform', 'Username', 'Followers'], withFollowers.map((r, i) => [
+    i + 1, r.member, r.platform, r.username, Number(r.followers).toLocaleString(),
+  ]));
+
+  // Top 10 by % increase (requires database entries with firstFollowers)
+  renderGrowthTop10(filtered);
+}
+
+async function renderGrowthTop10(filtered) {
+  const container = $('#top10-growth-table');
+  if (!activeCollection) {
+    container.innerHTML = '<p class="hint">Select a database to see growth data.</p>';
+    return;
+  }
+
+  const growthData = [];
+  for (const r of filtered) {
+    if (!r.followers || r.followers === 'N/A' || isNaN(Number(r.followers))) continue;
+    try {
+      const dbEntry = await getEntry(activeCollection, r.platform, r.username);
+      if (dbEntry && dbEntry.firstFollowers && dbEntry.firstFollowers !== 'N/A' && !isNaN(Number(dbEntry.firstFollowers))) {
+        const first = Number(dbEntry.firstFollowers);
+        const current = Number(r.followers);
+        if (first > 0) {
+          const pctChange = ((current - first) / first) * 100;
+          growthData.push({ ...r, firstFollowers: first, pctChange });
+        }
+      }
+    } catch {}
+  }
+
+  const top = growthData.sort((a, b) => b.pctChange - a.pctChange).slice(0, 10);
+
+  if (top.length === 0) {
+    container.innerHTML = '<p class="hint">No growth data available yet. Run processing more than once to track changes.</p>';
+    return;
+  }
+
+  renderRankTable(container, ['Rank', 'Member', 'Platform', 'Followers', 'First', '% Change'], top.map((r, i) => [
+    i + 1, r.member, r.platform, Number(r.followers).toLocaleString(), r.firstFollowers.toLocaleString(), `${r.pctChange >= 0 ? '+' : ''}${r.pctChange.toFixed(1)}%`,
+  ]));
+}
+
+function renderRankTable(container, headers, rows) {
+  if (rows.length === 0) {
+    container.innerHTML = '<p class="hint">No data available for the selected filters.</p>';
+    return;
+  }
+
+  const table = document.createElement('table');
+  const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  headers.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    headerRow.appendChild(th);
+  });
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    row.forEach((v, idx) => {
+      const td = document.createElement('td');
+      td.textContent = v;
+      if (idx === 0 || idx >= headers.length - 1) td.className = 'num';
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  container.replaceChildren(table);
+}
+
+function saveStatisticsReport() {
+  if (!lastPlatformTimings) return;
+
+  const lines = ['Social Counts - Statistics Report', `Generated: ${new Date().toLocaleString()}`, ''];
+
+  lines.push('=== Platform Statistics ===');
+  const platforms = Object.keys(lastPlatformTimings).sort();
+  lines.push(['Platform', 'Items', 'OK', 'Errors', 'Not Obtained', 'Skipped', '% Success'].join('\t'));
+  for (const p of platforms) {
+    const t = lastPlatformTimings[p];
+    const total = t.ok + t.errors + t.notObtained + t.skipped;
+    const pct = total > 0 ? Math.round((t.ok / total) * 100) : 0;
+    lines.push([p, total, t.ok, t.errors, t.notObtained, t.skipped, `${pct}%`].join('\t'));
+  }
+
+  lines.push('');
+  lines.push('=== Top 10 Highest Follower Counts ===');
+  const top = processingResults
+    .filter(r => r.processStatus === 'ok' && r.followers && r.followers !== 'N/A' && !isNaN(Number(r.followers)))
+    .sort((a, b) => Number(b.followers) - Number(a.followers))
+    .slice(0, 10);
+  lines.push(['Rank', 'Member', 'Platform', 'Username', 'Followers'].join('\t'));
+  top.forEach((r, i) => lines.push([i + 1, r.member, r.platform, r.username, r.followers].join('\t')));
+
+  const text = lines.join('\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  chrome.downloads.download({ url, filename: 'statistics-report.txt', saveAs: true });
+}
+
+// === Utilities ===
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeFilename(name) {
+  return String(name).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '_').slice(0, 120) || 'export';
 }

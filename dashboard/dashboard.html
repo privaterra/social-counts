@@ -22,240 +22,507 @@
   <div id="options-screen" class="screen">
     <div class="container wide">
       <header>
-        <h1>Social Counts <span class="badge">Options</span></h1>
+        <h1>Social Counts <span class="badge">v1.6.0</span></h1>
       </header>
 
-      <!-- Login Status -->
-      <section class="card">
-        <h2>Login Status</h2>
-        <p class="hint">Shows whether you are currently logged into each platform in this browser.</p>
-        <div id="login-status" class="status-grid">
-          <div class="status-item" data-platform="X / Twitter">
-            <span class="platform-name">X / Twitter</span>
-            <span class="status-badge checking">Checking...</span>
-          </div>
-          <div class="status-item" data-platform="Instagram">
-            <span class="platform-name">Instagram</span>
-            <span class="status-badge checking">Checking...</span>
-          </div>
-          <div class="status-item" data-platform="Facebook">
-            <span class="platform-name">Facebook</span>
-            <span class="status-badge checking">Checking...</span>
-          </div>
-          <div class="status-item" data-platform="YouTube / Google">
-            <span class="platform-name">YouTube / Google</span>
-            <span class="status-badge checking">Checking...</span>
-          </div>
-          <div class="status-item" data-platform="LinkedIn">
-            <span class="platform-name">LinkedIn</span>
-            <span class="status-badge checking">Checking...</span>
-          </div>
-          <div class="status-item" data-platform="Bluesky">
-            <span class="platform-name">Bluesky</span>
-            <span class="status-badge" id="bluesky-api-status">See below</span>
-          </div>
-        </div>
-        <button id="btn-refresh-login" class="btn btn-secondary btn-sm">Refresh Status</button>
-      </section>
+      <!-- Tab Navigation -->
+      <nav class="tab-bar">
+        <button class="tab-btn active" data-tab="tab-setup">Setup</button>
+        <button class="tab-btn" data-tab="tab-database">Database</button>
+        <button class="tab-btn" data-tab="tab-report">Report</button>
+        <button class="tab-btn" data-tab="tab-statistics">Statistics</button>
+      </nav>
 
-      <!-- Bluesky API -->
-      <section class="card">
-        <h2>Bluesky API Credentials</h2>
-        <p class="hint">Bluesky public API is used for profile lookups. Credentials are optional but improve reliability.</p>
-        <div id="bluesky-status-msg" class="msg"></div>
-        <div class="form-row">
-          <label for="bsky-handle">Handle</label>
-          <input type="text" id="bsky-handle" placeholder="e.g. yourhandle.bsky.social">
-        </div>
-        <div class="form-row">
-          <label for="bsky-password">App Password</label>
-          <input type="password" id="bsky-password" placeholder="App password (not your main password)">
-        </div>
-        <button id="btn-save-bsky" class="btn btn-secondary">Save Bluesky Credentials</button>
-      </section>
+      <!-- ===== SETUP TAB ===== -->
+      <div id="tab-setup" class="tab-panel active">
 
-      <!-- Throttling -->
-      <section class="card">
-        <h2>Rate Limiting</h2>
-        <p class="hint">Add delays between requests to respect platform rate limits. Delays auto-increase if rate limiting is detected during processing.</p>
-        <div class="form-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="throttle-enabled" checked>
-            <span class="toggle-switch"></span>
-            <span>Enable throttling</span>
-          </label>
-        </div>
-        <div id="throttle-settings">
-          <p class="hint" style="margin-top:8px;">Per-platform delays (seconds). Scraped platforms need longer delays than API-based ones.</p>
-          <div class="platform-delays-grid">
-            <div class="form-row inline">
-              <label for="delay-x">X / Twitter</label>
-              <input type="number" id="delay-x" min="1" max="60" value="6" class="input-narrow">
-              <span class="input-suffix">s</span>
+        <!-- Login Status -->
+        <section class="card">
+          <h2>Login Status</h2>
+          <p class="hint">Shows whether you are currently logged into each platform in this browser.</p>
+          <div id="login-status" class="status-grid">
+            <div class="status-item" data-platform="X / Twitter">
+              <span class="platform-name">X / Twitter</span>
+              <span class="status-badge checking">Checking...</span>
             </div>
-            <div class="form-row inline">
-              <label for="delay-instagram">Instagram</label>
-              <input type="number" id="delay-instagram" min="1" max="60" value="8" class="input-narrow">
-              <span class="input-suffix">s</span>
+            <div class="status-item" data-platform="Instagram">
+              <span class="platform-name">Instagram</span>
+              <span class="status-badge checking">Checking...</span>
             </div>
-            <div class="form-row inline">
-              <label for="delay-facebook">Facebook</label>
-              <input type="number" id="delay-facebook" min="1" max="60" value="6" class="input-narrow">
-              <span class="input-suffix">s</span>
+            <div class="status-item" data-platform="Facebook">
+              <span class="platform-name">Facebook</span>
+              <span class="status-badge checking">Checking...</span>
             </div>
-            <div class="form-row inline">
-              <label for="delay-youtube">YouTube</label>
-              <input type="number" id="delay-youtube" min="1" max="60" value="5" class="input-narrow">
-              <span class="input-suffix">s</span>
+            <div class="status-item" data-platform="YouTube / Google">
+              <span class="platform-name">YouTube / Google</span>
+              <span class="status-badge checking">Checking...</span>
             </div>
-            <div class="form-row inline">
-              <label for="delay-linkedin">LinkedIn</label>
-              <input type="number" id="delay-linkedin" min="1" max="60" value="10" class="input-narrow">
-              <span class="input-suffix">s</span>
+            <div class="status-item" data-platform="LinkedIn">
+              <span class="platform-name">LinkedIn</span>
+              <span class="status-badge checking">Checking...</span>
             </div>
-            <div class="form-row inline">
-              <label for="delay-bluesky">Bluesky (API)</label>
-              <input type="number" id="delay-bluesky" min="0" max="30" value="1" class="input-narrow">
-              <span class="input-suffix">s</span>
+            <div class="status-item" data-platform="Bluesky">
+              <span class="platform-name">Bluesky</span>
+              <span class="status-badge" id="bluesky-api-status">See below</span>
             </div>
-            <div class="form-row inline">
-              <label for="delay-wikipedia">Wikipedia (API)</label>
-              <input type="number" id="delay-wikipedia" min="0" max="30" value="1" class="input-narrow">
-              <span class="input-suffix">s</span>
-            </div>
-            <div class="form-row inline">
-              <label for="delay-website">Website (API)</label>
-              <input type="number" id="delay-website" min="0" max="30" value="1" class="input-narrow">
-              <span class="input-suffix">s</span>
+            <div class="status-item" data-platform="Wikipedia Enterprise">
+              <span class="platform-name">Wikipedia Enterprise</span>
+              <span class="status-badge" id="wme-api-status">See below</span>
             </div>
           </div>
-        </div>
-        <button id="btn-save-throttle" class="btn btn-secondary btn-sm">Save Settings</button>
-      </section>
+          <button id="btn-refresh-login" class="btn btn-secondary btn-sm">Refresh Status</button>
+        </section>
 
-      <!-- Resume -->
-      <section class="card">
-        <h2>Resume</h2>
-        <p class="hint">When enabled, processing progress is saved so you can resume where you left off on the next run.</p>
-        <div class="form-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="resume-enabled" checked>
-            <span class="toggle-switch"></span>
-            <span>Enable resume</span>
-          </label>
-        </div>
-      </section>
-
-      <!-- Log File -->
-      <section class="card">
-        <h2>Log File</h2>
-        <p class="hint">Enable verbose logging for troubleshooting. All processing details are saved to a downloadable log file.</p>
-        <div class="form-row">
-          <label class="toggle-row">
-            <input type="checkbox" id="log-enabled">
-            <span class="toggle-switch"></span>
-            <span>Enable log file</span>
-          </label>
-        </div>
-        <div id="log-settings" style="display:none;">
-          <div class="form-row" style="margin-top:8px;">
-            <label for="log-file-name">Log filename</label>
-            <div class="input-group">
-              <input type="text" id="log-file-name" placeholder="social-counts-log.txt">
-              <button id="btn-save-log-default" class="btn btn-secondary btn-sm">Save Default</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- File Settings -->
-      <section class="card">
-        <h2>Input &amp; Output Files</h2>
-
-        <div class="file-section">
-          <h3>Input File</h3>
+        <!-- Bluesky API -->
+        <section class="card">
+          <h2>Bluesky API Credentials</h2>
+          <p class="hint">Bluesky public API is used for profile lookups. Credentials are optional but improve reliability.</p>
+          <div id="bluesky-status-msg" class="msg"></div>
           <div class="form-row">
-            <label for="input-file-name">Default filename</label>
-            <div class="input-group">
-              <input type="text" id="input-file-name" readonly>
-              <button id="btn-save-input-default" class="btn btn-secondary btn-sm" title="Save as default">Save Default</button>
-            </div>
+            <label for="bsky-handle">Handle</label>
+            <input type="text" id="bsky-handle" placeholder="e.g. yourhandle.bsky.social">
           </div>
           <div class="form-row">
-            <label>Select CSV file</label>
-            <div class="input-group">
-              <input type="file" id="input-file-picker" accept=".csv,text/csv">
-              <button id="btn-check-file" class="btn btn-secondary btn-sm">Check</button>
-            </div>
+            <label for="bsky-password">App Password</label>
+            <input type="password" id="bsky-password" placeholder="App password (not your main password)">
           </div>
-          <div id="file-validation-msg" class="msg"></div>
-        </div>
+          <button id="btn-save-bsky" class="btn btn-secondary">Save Bluesky Credentials</button>
+        </section>
 
-        <div class="file-section">
-          <h3>Output File</h3>
+        <!-- YouTube API -->
+        <section class="card">
+          <h2>YouTube Data API</h2>
+          <p class="hint">Optional. Uses Google's YouTube Data API v3 for faster, more reliable subscriber lookups. Without this, YouTube is scraped via browser tabs (slower, subject to rate limits).</p>
+          <div id="youtube-api-msg" class="msg"></div>
+
           <div class="form-row">
-            <label for="output-file-name">Filename</label>
-            <div class="input-group">
-              <input type="text" id="output-file-name" placeholder="social-counts-output.csv">
-              <button id="btn-save-output-default" class="btn btn-secondary btn-sm" title="Save as default">Save Default</button>
+            <label>Authentication Method</label>
+            <div class="input-group" style="gap:16px;">
+              <label class="toggle-row" style="font-size:13px;">
+                <input type="radio" name="yt-auth-method" value="oauth2" id="yt-method-oauth2">
+                <span>Google Sign-In (OAuth2) &mdash; Recommended</span>
+              </label>
+              <label class="toggle-row" style="font-size:13px;">
+                <input type="radio" name="yt-auth-method" value="apikey" id="yt-method-apikey">
+                <span>API Key</span>
+              </label>
             </div>
           </div>
-          <p class="hint">When you download results, Chrome's Save As dialog will open so you can choose the folder and confirm the filename.</p>
-        </div>
-      </section>
 
-      <!-- Resume Banner -->
-      <section class="card" id="resume-section" style="display:none;">
-        <div class="resume-banner">
-          <div class="resume-info">
-            <h2>Previous Run Detected</h2>
-            <p id="resume-details" class="hint"></p>
+          <!-- OAuth2 Section -->
+          <div id="yt-oauth-section" style="display:none;">
+            <div class="form-row">
+              <label for="yt-oauth-client-id">OAuth2 Client ID</label>
+              <div class="input-group">
+                <input type="text" id="yt-oauth-client-id" placeholder="123456789-abc.apps.googleusercontent.com">
+              </div>
+            </div>
+            <p class="hint">Create at <strong>console.cloud.google.com</strong> &gt; APIs &amp; Services &gt; Credentials &gt; Create Credentials &gt; OAuth Client ID. Choose type &quot;Web application&quot; and add <code id="yt-redirect-url"></code> as an authorized redirect URI.</p>
+            <div class="input-group" style="margin-top:8px;">
+              <button id="btn-yt-oauth-login" class="btn btn-primary">Sign in with Google</button>
+              <span id="yt-oauth-status" class="hint" style="margin-left:8px;"></span>
+            </div>
+            <button id="btn-save-yt-oauth" class="btn btn-secondary" style="margin-top:8px;">Save OAuth2 Settings</button>
           </div>
-          <div class="resume-actions">
-            <button id="btn-resume" class="btn btn-primary">Resume Where Left Off</button>
-            <button id="btn-start-fresh" class="btn btn-secondary">Start Fresh</button>
-          </div>
-        </div>
-      </section>
 
-      <!-- Start Button -->
-      <section class="card" id="start-section" style="display:none;">
-        <button id="btn-start" class="btn btn-primary btn-lg btn-block">Start Processing</button>
-      </section>
+          <!-- API Key Section -->
+          <div id="yt-apikey-section" style="display:none;">
+            <div class="form-row">
+              <label for="youtube-api-key">API Key</label>
+              <div class="input-group">
+                <input type="password" id="youtube-api-key" placeholder="AIza...">
+                <button id="btn-validate-yt-key" class="btn btn-secondary btn-sm">Validate</button>
+              </div>
+            </div>
+            <button id="btn-save-yt-key" class="btn btn-secondary">Save YouTube API Key</button>
+            <p class="hint" style="margin-top:8px;">Requires &quot;YouTube Data API v3&quot; enabled in your Google Cloud project. See INSTALL.md for details.</p>
+          </div>
+        </section>
 
-      <!-- Progress -->
-      <section class="card" id="progress-section" style="display:none;">
-        <h2>Processing Status</h2>
-        <div class="progress-info">
-          <div class="progress-stats">
-            <span id="progress-count">0 / 0</span>
-            <span id="progress-percent">0%</span>
-            <span id="progress-eta">ETA: --</span>
-          </div>
-          <div class="progress-bar-container">
-            <div class="progress-bar" id="progress-bar" style="width:0%"></div>
-          </div>
-        </div>
-        <div id="progress-log" class="log"></div>
-        <div class="progress-actions" style="margin-top: 12px;">
-          <div id="partial-download-row" style="display:none;">
-            <button id="btn-download-partial" class="btn btn-secondary btn-sm">Download Partial</button>
-            <span class="hint" style="margin-left: 8px;">Results are saved as each entry completes.</span>
-          </div>
-          <button id="btn-stop" class="btn btn-danger btn-sm" style="display:none; margin-top: 8px;">Stop Processing</button>
-          <button id="btn-download-log" class="btn btn-secondary btn-sm" style="display:none; margin-top: 8px;">Download Log</button>
-        </div>
-      </section>
+        <!-- Wikimedia Enterprise API -->
+        <section class="card">
+          <h2>Wikimedia Enterprise API</h2>
+          <p class="hint">Optional. Uses the <a href="https://enterprise.wikimedia.com/docs/" target="_blank" rel="noopener">Wikimedia Enterprise API</a> for Wikipedia lookups. Provides watchers count and richer article metadata. Without this, the free MediaWiki API is used (page existence and last revision only). Free tier: 50,000 requests/month.</p>
+          <div id="wme-api-msg" class="msg"></div>
 
-      <!-- Results -->
-      <section class="card" id="results-section" style="display:none;">
-        <h2>Results</h2>
-        <div class="results-actions">
-          <button id="btn-download" class="btn btn-primary">Download CSV</button>
-          <button id="btn-restart" class="btn btn-secondary">Process Another File</button>
-        </div>
-        <div id="results-table-container"></div>
-      </section>
+          <div class="form-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="wme-enabled">
+              <span class="toggle-switch"></span>
+              <span>Enable Wikimedia Enterprise API</span>
+            </label>
+          </div>
+
+          <div id="wme-credentials-section" style="display:none;">
+            <div class="form-row">
+              <label for="wme-username">Username (email)</label>
+              <div class="input-group">
+                <input type="text" id="wme-username" placeholder="you@example.com">
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="wme-password">Password</label>
+              <div class="input-group">
+                <input type="password" id="wme-password" placeholder="Enterprise account password">
+              </div>
+            </div>
+            <p class="hint">Sign up at <a href="https://dashboard.enterprise.wikimedia.com/dashboard" target="_blank" rel="noopener">dashboard.enterprise.wikimedia.com</a>. Credentials are stored locally and used only to obtain API access tokens.</p>
+            <div class="input-group" style="margin-top:8px; gap:8px;">
+              <button id="btn-save-wme" class="btn btn-secondary">Save &amp; Validate</button>
+              <button id="btn-refresh-wme" class="btn btn-secondary btn-sm">Refresh Token</button>
+            </div>
+            <div id="wme-token-status" class="hint" style="margin-top:8px;"></div>
+          </div>
+        </section>
+
+        <!-- Throttling -->
+        <section class="card">
+          <h2>Rate Limiting</h2>
+          <p class="hint">Add delays between requests to respect platform rate limits. Delays auto-increase if rate limiting is detected during processing.</p>
+          <div class="form-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="throttle-enabled" checked>
+              <span class="toggle-switch"></span>
+              <span>Enable throttling</span>
+            </label>
+          </div>
+          <div id="throttle-settings">
+            <p class="hint" style="margin-top:8px;">Per-platform delays (seconds). Scraped platforms need longer delays than API-based ones.</p>
+            <div class="platform-delays-grid">
+              <div class="form-row inline">
+                <label for="delay-x">X / Twitter</label>
+                <input type="number" id="delay-x" min="1" max="60" value="6" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+              <div class="form-row inline">
+                <label for="delay-instagram">Instagram</label>
+                <input type="number" id="delay-instagram" min="1" max="60" value="8" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+              <div class="form-row inline">
+                <label for="delay-facebook">Facebook</label>
+                <input type="number" id="delay-facebook" min="1" max="60" value="6" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+              <div class="form-row inline">
+                <label for="delay-youtube">YouTube</label>
+                <input type="number" id="delay-youtube" min="1" max="60" value="5" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+              <div class="form-row inline">
+                <label for="delay-linkedin">LinkedIn</label>
+                <input type="number" id="delay-linkedin" min="1" max="60" value="10" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+              <div class="form-row inline">
+                <label for="delay-bluesky">Bluesky (API)</label>
+                <input type="number" id="delay-bluesky" min="0" max="30" value="1" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+              <div class="form-row inline">
+                <label for="delay-wikipedia">Wikipedia (API)</label>
+                <input type="number" id="delay-wikipedia" min="0" max="30" value="1" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+              <div class="form-row inline">
+                <label for="delay-website">Website (API)</label>
+                <input type="number" id="delay-website" min="0" max="30" value="1" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+            </div>
+          </div>
+          <button id="btn-save-throttle" class="btn btn-secondary btn-sm">Save Settings</button>
+        </section>
+
+        <!-- Resume -->
+        <section class="card">
+          <h2>Resume</h2>
+          <p class="hint">When enabled, processing progress is saved so you can resume where you left off on the next run.</p>
+          <div class="form-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="resume-enabled" checked>
+              <span class="toggle-switch"></span>
+              <span>Enable resume</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Log File -->
+        <section class="card">
+          <h2>Log File</h2>
+          <p class="hint">Enable verbose logging for troubleshooting. All processing details are saved to a downloadable log file.</p>
+          <div class="form-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="log-enabled">
+              <span class="toggle-switch"></span>
+              <span>Enable log file</span>
+            </label>
+          </div>
+          <div id="log-settings" style="display:none;">
+            <div class="form-row" style="margin-top:8px;">
+              <label for="log-file-name">Log filename</label>
+              <div class="input-group">
+                <input type="text" id="log-file-name" placeholder="social-counts-log.txt">
+                <button id="btn-save-log-default" class="btn btn-secondary btn-sm">Save Default</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Database Selector -->
+        <section class="card">
+          <h2>Database</h2>
+          <p class="hint">Select a database to store results. Results are saved as entries are processed, tracking changes over time.</p>
+          <div class="form-row">
+            <label for="db-select">Active Database</label>
+            <div class="input-group">
+              <select id="db-select" class="select-input">
+                <option value="">-- None (don't save to database) --</option>
+              </select>
+              <button id="btn-db-new" class="btn btn-secondary btn-sm">New</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- File Settings -->
+        <section class="card">
+          <h2>Input &amp; Output Files</h2>
+
+          <div class="file-section">
+            <h3>Input File</h3>
+            <div class="form-row">
+              <label for="input-file-name">Default filename</label>
+              <div class="input-group">
+                <input type="text" id="input-file-name" readonly>
+                <button id="btn-save-input-default" class="btn btn-secondary btn-sm" title="Save as default">Save Default</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>Select CSV file</label>
+              <div class="input-group">
+                <input type="file" id="input-file-picker" accept=".csv,text/csv">
+                <button id="btn-check-file" class="btn btn-secondary btn-sm">Check</button>
+              </div>
+            </div>
+            <div id="file-validation-msg" class="msg"></div>
+          </div>
+
+          <div class="file-section">
+            <h3>Output File</h3>
+            <div class="form-row">
+              <label for="output-file-name">Filename</label>
+              <div class="input-group">
+                <input type="text" id="output-file-name" placeholder="social-counts-output.csv">
+                <button id="btn-save-output-default" class="btn btn-secondary btn-sm" title="Save as default">Save Default</button>
+              </div>
+            </div>
+            <p class="hint">When you download results, Chrome's Save As dialog will open so you can choose the folder and confirm the filename.</p>
+          </div>
+        </section>
+
+        <!-- Resume Banner -->
+        <section class="card" id="resume-section" style="display:none;">
+          <div class="resume-banner">
+            <div class="resume-info">
+              <h2>Previous Run Detected</h2>
+              <p id="resume-details" class="hint"></p>
+            </div>
+            <div class="resume-actions">
+              <button id="btn-resume" class="btn btn-primary">Resume Where Left Off</button>
+              <button id="btn-start-fresh" class="btn btn-secondary">Start Fresh</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Start Button -->
+        <section class="card" id="start-section" style="display:none;">
+          <button id="btn-start" class="btn btn-primary btn-lg btn-block">Start Processing</button>
+        </section>
+
+        <!-- Progress -->
+        <section class="card" id="progress-section" style="display:none;">
+          <h2>Processing Status</h2>
+          <div class="progress-info">
+            <div class="progress-stats">
+              <span id="progress-count">0 / 0</span>
+              <span id="progress-percent">0%</span>
+              <span id="progress-eta">ETA: --</span>
+            </div>
+            <div class="progress-bar-container">
+              <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+            </div>
+          </div>
+          <div id="progress-log" class="log"></div>
+          <div class="progress-actions" style="margin-top: 12px;">
+            <div id="partial-download-row" style="display:none;">
+              <button id="btn-download-partial" class="btn btn-secondary btn-sm">Download Partial</button>
+              <span class="hint" style="margin-left: 8px;">Results are saved as each entry completes.</span>
+            </div>
+            <button id="btn-stop" class="btn btn-danger btn-sm" style="display:none; margin-top: 8px;">Stop Processing</button>
+            <button id="btn-download-log" class="btn btn-secondary btn-sm" style="display:none; margin-top: 8px;">Download Log</button>
+          </div>
+        </section>
+
+        <!-- Results -->
+        <section class="card" id="results-section" style="display:none;">
+          <h2>Results</h2>
+          <div class="results-actions">
+            <button id="btn-download" class="btn btn-primary">Download CSV</button>
+            <button id="btn-restart" class="btn btn-secondary">Process Another File</button>
+          </div>
+          <div id="results-table-container"></div>
+        </section>
+
+      </div>
+
+      <!-- ===== DATABASE TAB ===== -->
+      <div id="tab-database" class="tab-panel">
+
+        <section class="card">
+          <h2>Database Management</h2>
+          <p class="hint">Manage named databases. Each database stores results from one or more processing runs, tracking follower count changes over time.</p>
+
+          <div class="form-row">
+            <label for="db-manage-select">Select Database</label>
+            <select id="db-manage-select" class="select-input">
+              <option value="">-- Select --</option>
+            </select>
+          </div>
+
+          <div class="db-actions">
+            <button id="btn-db-create" class="btn btn-primary btn-sm">Create New</button>
+            <button id="btn-db-rename" class="btn btn-secondary btn-sm" disabled>Rename</button>
+            <button id="btn-db-set-default" class="btn btn-secondary btn-sm" disabled>Set as Default</button>
+            <button id="btn-db-delete" class="btn btn-danger btn-sm" disabled>Delete</button>
+          </div>
+
+          <div id="db-info" class="db-info-panel" style="display:none;">
+            <div class="db-info-row">
+              <span class="db-info-label">Entries:</span>
+              <span id="db-entry-count">0</span>
+            </div>
+            <div class="db-info-row">
+              <span class="db-info-label">Runs:</span>
+              <span id="db-run-count">0</span>
+            </div>
+            <div class="db-info-row">
+              <span class="db-info-label">Default:</span>
+              <span id="db-is-default">No</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Import Database</h2>
+          <p class="hint">Import entries from a CSV or JSON file into a database. CSV files should have Member, Platform, and Username columns (the DB export CSV format and the output CSV format are both supported). JSON files should match the DB export JSON format.</p>
+          <div id="import-db-msg" class="msg"></div>
+          <div class="form-row">
+            <label for="import-db-target">Import into</label>
+            <div class="input-group">
+              <select id="import-db-target" class="select-input">
+                <option value="">-- Select database --</option>
+              </select>
+              <button id="btn-import-db-new" class="btn btn-secondary btn-sm">New</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Select file</label>
+            <input type="file" id="import-file-picker" accept=".csv,.json,text/csv,application/json">
+          </div>
+          <button id="btn-import-db" class="btn btn-primary btn-sm" disabled>Import</button>
+        </section>
+
+        <section class="card">
+          <h2>Export Database</h2>
+          <p class="hint">Export the selected database to a file.</p>
+          <div class="export-actions">
+            <button id="btn-export-json" class="btn btn-secondary" disabled>Export as JSON</button>
+            <button id="btn-export-csv" class="btn btn-secondary" disabled>Export as CSV</button>
+            <button id="btn-export-sql" class="btn btn-secondary" disabled>Export as SQL</button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ===== REPORT TAB ===== -->
+      <div id="tab-report" class="tab-panel">
+
+        <section class="card">
+          <h2>Last Run Report</h2>
+          <p class="hint" id="report-hint">Process entries or select a database with run history to see a report.</p>
+
+          <div id="report-summary" style="display:none;">
+            <div class="summary-grid">
+              <div class="summary-card summary-ok">
+                <div class="summary-value" id="report-ok">0</div>
+                <div class="summary-label">Successful</div>
+              </div>
+              <div class="summary-card summary-error">
+                <div class="summary-value" id="report-errors">0</div>
+                <div class="summary-label">Errors</div>
+              </div>
+              <div class="summary-card summary-skip">
+                <div class="summary-value" id="report-skipped">0</div>
+                <div class="summary-label">Skipped</div>
+              </div>
+              <div class="summary-card summary-na">
+                <div class="summary-value" id="report-na">0</div>
+                <div class="summary-label">Not Obtained</div>
+              </div>
+            </div>
+            <div class="report-meta" id="report-meta"></div>
+          </div>
+        </section>
+
+        <section class="card" id="report-issues-section" style="display:none;">
+          <h2>Issues / Errors</h2>
+          <p class="hint">Entries that had errors, were skipped, or returned no data.</p>
+          <div class="results-actions">
+            <button id="btn-download-issues" class="btn btn-primary btn-sm">Download Issues CSV (for re-run)</button>
+          </div>
+          <div id="report-issues-table"></div>
+        </section>
+
+      </div>
+
+      <!-- ===== STATISTICS TAB ===== -->
+      <div id="tab-statistics" class="tab-panel">
+
+        <section class="card">
+          <h2>Platform Statistics</h2>
+          <p class="hint" id="stats-hint">Process entries to generate statistics.</p>
+          <div id="stats-platform-table"></div>
+          <div class="results-actions" id="stats-save-row" style="display:none;">
+            <button id="btn-save-stats" class="btn btn-secondary btn-sm">Save Statistics Report</button>
+          </div>
+        </section>
+
+        <section class="card" id="stats-top10-section" style="display:none;">
+          <h2>Top 10 Rankings</h2>
+          <p class="hint">Highest follower counts and highest growth by platform and chamber.</p>
+          <div class="form-row">
+            <label for="top10-platform">Platform</label>
+            <select id="top10-platform" class="select-input">
+              <option value="all">All Platforms</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="top10-chamber">Chamber</label>
+            <select id="top10-chamber" class="select-input">
+              <option value="all">All</option>
+              <option value="sen">Senate</option>
+              <option value="rep">House</option>
+            </select>
+          </div>
+
+          <h3>Highest Follower Counts</h3>
+          <div id="top10-counts-table"></div>
+
+          <h3>Highest % Increase (from Database)</h3>
+          <div id="top10-growth-table"></div>
+        </section>
+
+      </div>
 
     </div>
   </div>

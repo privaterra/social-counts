@@ -14,7 +14,8 @@ async function init() {
   const status = await chrome.runtime.sendMessage({ action: 'getProcessingStatus' });
   updateUI(status);
 
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (sender.id !== chrome.runtime.id || sender.tab) return;
     if (message.action === 'progressUpdate' && !message.isNotice) {
       showState('processing');
       const pct = Math.round((message.current / message.total) * 100);

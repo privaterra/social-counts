@@ -1,6 +1,6 @@
 (() => {
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action !== 'scrape') return false;
+    if (sender.id !== chrome.runtime.id || request.action !== 'scrape') return false;
     const data = scrape(request.platform);
     sendResponse(data);
     return true;

@@ -1,4 +1,6 @@
 import { toCSV } from '../lib/csv.js';
+import { fetchYouTubeViaAPI, validateYouTubeApiKey, validateOAuthToken, getOAuthURL } from '../lib/youtube-api.js';
+import { checkWikipediaEnterprise, validateCredentials as validateWmeCredentials, login as wmeLogin } from '../lib/wikimedia-enterprise.js';
 
 let stopRequested = false;
 
@@ -10,6 +12,7 @@ const processingState = {
   logEnabled: false,
   logBuffer: [],
   logLastSent: 0,
+  platformTimings: {},
 };
 
 function logV(msg) {
@@ -23,14 +26,31 @@ function drainLogLines() {
   return lines;
 }
 
+function isTrustedSender(sender) {
+  return sender.id === chrome.runtime.id &&
+    typeof sender.url === 'string' &&
+    sender.url.startsWith(chrome.runtime.getURL(''));
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Content scripts run on third-party pages; only extension pages may drive the worker.
+  if (!isTrustedSender(sender)) return false;
   if (message.action === 'processEntries') {
     stopRequested = false;
     processEntries(
       message.entries, message.settings, message.skipIndices || [],
       message.inputFileName || '', message.previousResultMap || {},
       message.logEnabled || false,
-    ).then(sendResponse);
+    ).then(sendResponse).catch(err => {
+      processingState.active = false;
+      sendResponse({
+        results: [], stopped: true, rateLimitedPlatforms: [],
+        logBuffer: [`FATAL ERROR: ${err.message}`],
+        platformTimings: {},
+        summary: { okCount: 0, errCount: 0, skipCount: 0, naCount: 0, processedCount: 0, toProcess: 0, elapsedMs: 0 },
+        error: err.message,
+      });
+    });
     return true;
   }
   if (message.action === 'stopProcessing') {
@@ -66,8 +86,95 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     checkWebsite(message.url).then(sendResponse);
     return true;
   }
+  if (message.action === 'validateYouTubeKey') {
+    validateYouTubeApiKey(message.apiKey).then(sendResponse);
+    return true;
+  }
+  if (message.action === 'youtubeOAuthLogin') {
+    handleYouTubeOAuth(message.clientId).then(sendResponse);
+    return true;
+  }
+  if (message.action === 'validateOAuthToken') {
+    validateOAuthToken(message.token).then(sendResponse);
+    return true;
+  }
+  if (message.action === 'validateWmeCredentials') {
+    validateWmeCredentials(message.username, message.password).then(async (result) => {
+      if (result.valid) {
+        await chrome.storage.local.set({
+          wmeUsername: message.username.toLowerCase(),
+          wmePassword: message.password,
+          wmeAccessToken: result.tokens.accessToken,
+          wmeRefreshToken: result.tokens.refreshToken,
+          wmeTokenObtainedAt: result.tokens.obtainedAt,
+          wmeTokenExpiresIn: result.tokens.expiresIn,
+          wmeEnabled: true,
+        });
+      }
+      sendResponse(result);
+    });
+    return true;
+  }
+  if (message.action === 'refreshWmeToken') {
+    (async () => {
+      const data = await chrome.storage.local.get({
+        wmeUsername: '', wmePassword: '', wmeRefreshToken: '',
+      });
+      if (!data.wmeUsername || !data.wmePassword) {
+        sendResponse({ success: false, error: 'No credentials saved' });
+        return;
+      }
+      try {
+        const tokens = await wmeLogin(data.wmeUsername, data.wmePassword);
+        await chrome.storage.local.set({
+          wmeAccessToken: tokens.accessToken,
+          wmeRefreshToken: tokens.refreshToken,
+          wmeTokenObtainedAt: tokens.obtainedAt,
+          wmeTokenExpiresIn: tokens.expiresIn,
+        });
+        sendResponse({ success: true });
+      } catch (e) {
+        sendResponse({ success: false, error: e.message });
+      }
+    })();
+    return true;
+  }
   return false;
 });
+
+async function handleYouTubeOAuth(clientId) {
+  if (!clientId) return { success: false, error: 'No OAuth2 Client ID provided' };
+  try {
+    const redirectURL = chrome.identity.getRedirectURL();
+    const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    const authURL = getOAuthURL(clientId, redirectURL, state);
+    const responseURL = await chrome.identity.launchWebAuthFlow({
+      url: authURL,
+      interactive: true,
+    });
+    const url = new URL(responseURL);
+    const hash = url.hash.substring(1);
+    const params = new URLSearchParams(hash);
+    if (params.get('state') !== state) {
+      return { success: false, error: 'OAuth state mismatch' };
+    }
+    const accessToken = params.get('access_token');
+    if (!accessToken) {
+      return { success: false, error: 'No access token received from Google' };
+    }
+    await chrome.storage.local.set({
+      youtubeOAuthToken: accessToken,
+      youtubeAuthMethod: 'oauth2',
+    });
+    return { success: true };
+  } catch (e) {
+    const msg = e.message || String(e);
+    if (msg.includes('user cancelled') || msg.includes('User interaction required')) {
+      return { success: false, error: 'Sign-in was cancelled' };
+    }
+    return { success: false, error: msg };
+  }
+}
 
 async function getProcessingStatus() {
   const data = await chrome.storage.local.get('resumeState');
@@ -194,6 +301,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   processingState.logBuffer = [];
   processingState.logLastSent = 0;
   processingState._startTime = Date.now();
+  processingState.platformTimings = {};
 
   const fullResultMap = { ...previousResultMap };
   const results = [];
@@ -203,11 +311,14 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   const skipSet = new Set(skipIndices);
   const rateLimitedPlatforms = new Set();
   const platformErrors = {};
-  const platformNotObtained = {};
   const platformThrottleMultiplier = {};
   let processedCount = 0;
   const toProcess = total - skipSet.size;
   let stopped = false;
+  const youtubeAuthMethod = settings.youtubeAuthMethod || 'apikey';
+  const youtubeCredential = youtubeAuthMethod === 'oauth2'
+    ? (settings.youtubeOAuthToken || '')
+    : (settings.youtubeApiKey || '');
 
   processingState.current = 0;
   processingState.toProcess = toProcess;
@@ -218,6 +329,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   logV(`Throttling: ${throttle ? 'enabled' : 'disabled'}`);
   if (throttle) logV(`Platform delays: ${JSON.stringify(platformDelays)}`);
   logV(`Input file: ${inputFileName}`);
+  if (youtubeCredential) logV(`YouTube Data API: enabled (${youtubeAuthMethod})`);
 
   for (let i = 0; i < total; i++) {
     if (stopRequested) {
@@ -244,6 +356,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       processingState.current = processedCount;
       logV(`[${i + 1}/${total}] ${entry.member} (${entry.platform}) @${entry.username.replace(/^@/, '')} -> SKIPPED (platform rate-limited)`);
 
+      trackPlatformTime(platform, 0);
       chrome.runtime.sendMessage({
         action: 'progressUpdate', current: processedCount, total: toProcess,
         entry: result, resultsSoFar: results.slice(), logLines: drainLogLines(),
@@ -258,7 +371,13 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     let isApiPlatform = false;
 
     try {
-      if (platform === 'bluesky') {
+      if (platform === 'youtube' && youtubeCredential) {
+        isApiPlatform = true;
+        logV(`  -> YouTube ${youtubeAuthMethod === 'oauth2' ? 'OAuth2' : 'API Key'}: ${entry.username}`);
+        const data = await fetchYouTubeViaAPI(entry.username, youtubeCredential, youtubeAuthMethod);
+        Object.assign(result, data);
+        logV(`  <- followers=${data.followers || 'N/A'}, error=${data.error || 'none'}`);
+      } else if (platform === 'bluesky') {
         isApiPlatform = true;
         logV(`  -> Bluesky API: ${entry.username}`);
         const data = await fetchBlueskyProfile(entry.username, settings.blueskyAppPassword, settings.blueskyHandle);
@@ -266,10 +385,22 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
         logV(`  <- followers=${data.followers || 'N/A'}, error=${data.error || 'none'}`);
       } else if (platform === 'wikipedia') {
         isApiPlatform = true;
-        logV(`  -> Wikipedia API: ${entry.username}`);
-        const data = await checkWikipedia(entry.username);
+        let data;
+        if (settings.wmeEnabled && settings.wmeUsername) {
+          logV(`  -> Wikipedia Enterprise API: ${entry.username}`);
+          data = await checkWikipediaEnterprise(entry.username, settings);
+          if (data.fallback) {
+            logV(`  <- Enterprise API unavailable, falling back to free API`);
+            data = await checkWikipedia(entry.username);
+          } else {
+            logV(`  <- status=${data.status}, lastRevision=${data.lastPosted || 'N/A'} (enterprise)`);
+          }
+        } else {
+          logV(`  -> Wikipedia API: ${entry.username}`);
+          data = await checkWikipedia(entry.username);
+        }
+        if (!data.source) logV(`  <- status=${data.status}, lastRevision=${data.lastPosted || 'N/A'}`);
         Object.assign(result, data);
-        logV(`  <- status=${data.status}, lastRevision=${data.lastPosted || 'N/A'}`);
       } else if (platform === 'website') {
         isApiPlatform = true;
         logV(`  -> Website: ${entry.username}`);
@@ -291,7 +422,6 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       logV(`  EXCEPTION: ${e.message}`);
     }
 
-    // Retry once for scrape platforms that returned no data at all
     if (!isApiPlatform && !result.error &&
         (!result.followers || result.followers === 'N/A') &&
         (!result.lastPosted || result.lastPosted === 'N/A')) {
@@ -311,10 +441,14 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       }
     }
 
-    if (result.error) {
+    if (result.error && result.invalidInput) {
+      delete result.invalidInput;
+      result.processStatus = 'error';
+      result.status = 'Invalid URL';
+      logV(`  Status: ERROR (invalid input, not counted toward rate limiting)`);
+    } else if (result.error) {
       result.processStatus = 'error';
       platformErrors[platform] = (platformErrors[platform] || 0) + 1;
-      platformNotObtained[platform] = 0;
       logV(`  Status: ERROR (${platform} errors: ${platformErrors[platform]})`);
 
       if (platformErrors[platform] >= 2 && !platformThrottleMultiplier[platform]) {
@@ -342,22 +476,10 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
                (!result.lastPosted || result.lastPosted === 'N/A') &&
                !isApiPlatform) {
       result.processStatus = 'not_obtained';
-      platformNotObtained[platform] = (platformNotObtained[platform] || 0) + 1;
-      logV(`  Status: NOT_OBTAINED (${platform} consecutive: ${platformNotObtained[platform]})`);
-      if (platformNotObtained[platform] >= 8) {
-        rateLimitedPlatforms.add(platform);
-        logV(`  ${entry.platform} flagged as RATE-LIMITED after ${platformNotObtained[platform]} consecutive not_obtained`);
-        chrome.runtime.sendMessage({
-          action: 'progressUpdate', current: processedCount, total: toProcess,
-          entry: { member: '---', platform: entry.platform, username: '---',
-            status: `${entry.platform} flagged as rate-limited - too many consecutive empty results` },
-          isNotice: true, logLines: drainLogLines(),
-        }).catch(() => {});
-      }
+      logV(`  Status: NOT_OBTAINED`);
     } else {
       result.processStatus = 'ok';
       platformErrors[platform] = 0;
-      platformNotObtained[platform] = 0;
       delete platformThrottleMultiplier[platform];
       logV(`  Status: OK`);
     }
@@ -374,6 +496,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     processingState.current = processedCount;
 
     const elapsed = Date.now() - entryStart;
+    trackPlatformTime(platform, elapsed);
     logV(`  Completed in ${elapsed}ms`);
 
     chrome.runtime.sendMessage({
@@ -420,13 +543,23 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     results, stopped,
     rateLimitedPlatforms: [...rateLimitedPlatforms],
     logBuffer: processingState.logBuffer.slice(),
+    platformTimings: { ...processingState.platformTimings },
+    summary: { okCount, errCount, skipCount, naCount, processedCount, toProcess, elapsedMs: elapsed },
   };
+}
+
+function trackPlatformTime(platform, ms) {
+  if (!processingState.platformTimings[platform]) {
+    processingState.platformTimings[platform] = { count: 0, totalMs: 0, errors: 0, ok: 0, notObtained: 0, skipped: 0 };
+  }
+  processingState.platformTimings[platform].count++;
+  processingState.platformTimings[platform].totalMs += ms;
 }
 
 async function scrapeProfile(platform, username, options = {}) {
   const waitTime = options.waitTime || 3000;
   const url = buildProfileURL(platform, username);
-  if (!url) return { error: `Cannot build URL for ${platform}: ${username}` };
+  if (!url) return { error: `Invalid or disallowed URL for ${platform}: ${username}`, invalidInput: true };
 
   logV(`    Opening tab: ${url}`);
   let tab;
@@ -437,7 +570,6 @@ async function scrapeProfile(platform, username, options = {}) {
   }
 
   try {
-    // Wait for tab to load with 20s timeout
     await new Promise((resolve) => {
       let done = false;
       const timer = setTimeout(() => {
@@ -468,7 +600,6 @@ async function scrapeProfile(platform, username, options = {}) {
       logV(`    Content script error: ${e.message}`);
     }
 
-    // For X: if followers found but lastPosted missing, scroll to trigger lazy-loaded tweets
     if (platformKey === 'x' && !data.error &&
         data.followers && data.followers !== 'N/A' &&
         (!data.lastPosted || data.lastPosted === 'N/A')) {
@@ -508,12 +639,29 @@ function normalizePlatform(platform) {
   return p;
 }
 
+const PLATFORM_HOSTS = {
+  x: ['x.com', 'twitter.com'],
+  twitter: ['x.com', 'twitter.com'],
+  instagram: ['instagram.com'],
+  facebook: ['facebook.com'],
+  youtube: ['youtube.com'],
+  linkedin: ['linkedin.com'],
+};
+
 function buildProfileURL(platform, username) {
   const p = platform.toLowerCase().trim();
   let handle = username.replace(/^@/, '').trim();
 
-  if (username.startsWith('https://')) {
-    return username;
+  if (/^https?:\/\//i.test(handle)) {
+    let parsed;
+    try { parsed = new URL(handle); } catch { return null; }
+    const allowed = PLATFORM_HOSTS[p] || [];
+    const host = parsed.hostname.toLowerCase();
+    if (parsed.protocol !== 'https:' ||
+        !allowed.some(d => host === d || host.endsWith('.' + d))) {
+      return null;
+    }
+    return parsed.href;
   }
 
   const encoded = encodeURIComponent(handle);
@@ -589,7 +737,14 @@ async function checkWikipedia(urlOrTitle) {
     const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=revisions&rvprop=timestamp&rvlimit=1&format=json&origin=*`;
     logV(`    Wikipedia API call: ${apiUrl}`);
     const resp = await fetch(apiUrl);
-    const data = await resp.json();
+    if (!resp.ok) {
+      return { followers: 'N/A', lastPosted: 'N/A', status: `HTTP ${resp.status}` };
+    }
+    const text = await resp.text();
+    let data;
+    try { data = JSON.parse(text); } catch {
+      return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid API response' };
+    }
     const pages = data.query?.pages;
     if (!pages) return { error: 'No data', status: 'Not Found' };
 
@@ -612,6 +767,29 @@ async function checkWikipedia(urlOrTitle) {
   }
 }
 
+function isPrivateHost(hostname) {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') ||
+      h.endsWith('.internal') || h.endsWith('.lan') || !h.includes('.') && !h.includes(':')) {
+    return true;
+  }
+  const v4 = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      a >= 224;
+  }
+  if (h.includes(':')) {
+    return h === '::' || h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) ||
+      h.startsWith('::ffff:');
+  }
+  return false;
+}
+
 async function checkWebsite(url) {
   if (!url.startsWith('http://') && !url.startsWith('https://')) url = 'https://' + url;
   try {
@@ -619,18 +797,23 @@ async function checkWebsite(url) {
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL scheme' };
     }
+    if (isPrivateHost(parsed.hostname)) {
+      return { followers: 'N/A', lastPosted: 'N/A', status: 'Blocked (private address)' };
+    }
+    url = parsed.href;
   } catch {
     return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL' };
   }
 
+  const fetchOpts = { mode: 'no-cors', credentials: 'omit' };
   logV(`    Website HEAD: ${url}`);
   try {
-    const resp = await fetch(url, { method: 'HEAD', mode: 'no-cors' });
+    await fetch(url, { ...fetchOpts, method: 'HEAD' });
     return { followers: 'N/A', lastPosted: 'N/A', status: 'Accessible' };
   } catch {
     try {
       logV(`    Website GET fallback: ${url}`);
-      const resp = await fetch(url, { mode: 'no-cors' });
+      const resp = await fetch(url, fetchOpts);
       return {
         followers: 'N/A', lastPosted: 'N/A',
         status: resp.ok ? 'Accessible' : `HTTP ${resp.status}`,
