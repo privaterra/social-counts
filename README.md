@@ -57,7 +57,7 @@ Open the dashboard and click **Get Started** to continue.
 
 **Login Status** — Shows whether you're currently logged into each social media platform in Chrome. This is informational; you need to be logged in for the scraping to access profile pages that require authentication.
 
-**Bluesky API Credentials** — Optional. The extension uses Bluesky's public API, which works without credentials. Adding your handle and an [App Password](https://bsky.app/settings/app-passwords) can improve reliability for rate-limited lookups.
+**Bluesky** — No setup needed. Lookups use Bluesky's public API, which doesn't require an account; the Login Status grid shows "Public API".
 
 **YouTube Data API** — Optional. Provides faster, more reliable YouTube subscriber lookups than tab-based scraping. Two authentication methods are available: **Google Sign-In (OAuth2)** (recommended) and **API Key**. See [INSTALL.md](INSTALL.md) for full setup instructions.
 
@@ -192,7 +192,7 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 
 | Permission | Why It's Needed |
 |-----------|----------------|
-| `storage` | Save settings, default filenames, Bluesky credentials, YouTube API credentials, Wikimedia Enterprise credentials, and resume state |
+| `storage` | Save settings, default filenames, YouTube API credentials, Wikimedia Enterprise credentials, and resume state |
 | `cookies` | Detect whether you're logged into each platform |
 | `tabs` | Open social media profile pages in background tabs for scraping |
 | `scripting` | Inject content scripts into profile pages to extract data |
@@ -212,6 +212,11 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 - **Import says "Missing required column"** — The CSV needs `Member`, `Platform`, and `Username` headers (any letter case).
 
 ## Release Notes
+
+### 1.6.2
+- Removed the Bluesky credentials card. The handle and app password it saved were never used, since Bluesky lookups go through the public API, which needs no login
+- Any Bluesky handle and app password saved by an earlier version are deleted when the extension updates
+- Fixed the Wikimedia Enterprise badge in Login Status getting stuck on "Checking..." after **Refresh Status**
 
 ### 1.6.1
 - Removed the unused `https://bsky.app/*` host permission. Bluesky lookups use only `public.api.bsky.app`, which is unchanged

@@ -1,19 +1,19 @@
 # Chrome Web Store Listing — Submission Reference
 
-Everything needed to submit Social Counts v1.6.1 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
+Everything needed to submit Social Counts v1.6.2 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
 
-Last reviewed for submission: 2026-11-30 (v1.6.1).
+Last reviewed for submission: 2026-11-30 (v1.6.2).
 
 ---
 
 ## Pre-submission Checklist
 
 - [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
-- [ ] Tag `v1.6.1` and create its GitHub release
+- [ ] Tag `v1.6.2` and create its GitHub release
 - [ ] Run the manual checks from the release test plan in Chrome (a run across every platform, database import, YouTube Google sign-in, Wikimedia Enterprise login, exported CSV in Excel/Sheets)
 - [ ] Capture 1–5 screenshots at 1280x800 (see [Graphics](#graphics))
 - [ ] Confirm the privacy policy URL loads publicly
-- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.1.zip` can be attached to the GitHub release
+- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.2.zip` can be attached to the GitHub release
 
 ---
 
@@ -174,7 +174,7 @@ Check these data types:
 | Personally identifiable information | No | The CSV lists public social media accounts chosen by the user; nothing about the user is collected. |
 | Health information | No | — |
 | Financial and payment information | No | — |
-| Authentication information | **Yes** | Optional credentials the user enters (YouTube API key or Google sign-in token, Wikimedia Enterprise username/password and tokens, Bluesky handle and app password) are stored locally. Each is sent only to the service it signs in to (Google or Wikimedia), never to the developer. |
+| Authentication information | **Yes** | Optional credentials the user enters (YouTube API key or Google sign-in token, Wikimedia Enterprise username/password and tokens) are stored locally. Each is sent only to the service it signs in to (Google or Wikimedia), never to the developer. |
 | Personal communications | No | — |
 | Location | No | — |
 | Web history | No | The extension visits only the profiles listed in the user's CSV and records no browsing history. |
@@ -206,13 +206,13 @@ Certify all three:
 Build from the release tag so the package contains exactly the released code:
 
 ```bash
-git archive v1.6.1 | tar -x -C /tmp/social-counts-build
+git archive v1.6.2 | tar -x -C /tmp/social-counts-build
 ```
 ```bash
-cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.1.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
+cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.2.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
 ```
 
-(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.1 is about 46 KB.
+(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.2 is about 46 KB.
 
 ---
 

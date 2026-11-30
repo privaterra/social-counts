@@ -1,7 +1,7 @@
 # Privacy Policy — Social Counts Chrome Extension
 
 **Effective date:** 2024-12-01
-**Last updated:** 2026-11-29
+**Last updated:** 2026-11-30
 
 ## Overview
 
@@ -63,7 +63,6 @@ The following optional credentials may be stored by the user:
 
 | Credential | Storage Location | Purpose |
 |---|---|---|
-| Bluesky handle and app password | `chrome.storage.local` | Authenticate with the Bluesky API |
 | YouTube API key | `chrome.storage.local` | Authenticate with YouTube Data API v3 |
 | YouTube OAuth2 access token | `chrome.storage.local` | Authenticate with YouTube Data API v3 via Google Sign-In |
 | YouTube OAuth2 Client ID | `chrome.storage.local` | Initiate the Google OAuth2 sign-in flow |
