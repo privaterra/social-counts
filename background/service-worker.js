@@ -26,6 +26,11 @@ function drainLogLines() {
   return lines;
 }
 
+// Earlier versions saved a Bluesky handle and app password that were never used; delete them.
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.remove(['blueskyHandle', 'blueskyAppPassword']);
+});
+
 function isTrustedSender(sender) {
   return sender.id === chrome.runtime.id &&
     typeof sender.url === 'string' &&
@@ -75,7 +80,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.action === 'checkBlueskyProfile') {
-    fetchBlueskyProfile(message.handle, message.appPassword).then(sendResponse);
+    fetchBlueskyProfile(message.handle).then(sendResponse);
     return true;
   }
   if (message.action === 'checkWikipedia') {
@@ -380,7 +385,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
       } else if (platform === 'bluesky') {
         isApiPlatform = true;
         logV(`  -> Bluesky API: ${entry.username}`);
-        const data = await fetchBlueskyProfile(entry.username, settings.blueskyAppPassword, settings.blueskyHandle);
+        const data = await fetchBlueskyProfile(entry.username);
         Object.assign(result, data);
         logV(`  <- followers=${data.followers || 'N/A'}, error=${data.error || 'none'}`);
       } else if (platform === 'wikipedia') {
@@ -686,7 +691,7 @@ function buildProfileURL(platform, username) {
   }
 }
 
-async function fetchBlueskyProfile(handle, appPassword, authHandle) {
+async function fetchBlueskyProfile(handle) {
   let cleanHandle = handle.replace(/^@/, '').trim();
 
   try {

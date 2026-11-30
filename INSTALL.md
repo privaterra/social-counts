@@ -26,7 +26,7 @@ When installed, Chrome will request approval for the following permissions. Each
 
 | Permission | Purpose |
 |---|---|
-| `storage` | Save user settings (throttle delays, Bluesky credentials, file defaults), resume state for interrupted runs, and partial results |
+| `storage` | Save user settings (throttle delays, optional API credentials, file defaults), resume state for interrupted runs, and partial results |
 | `cookies` | Check whether the user is logged into each social media platform (read-only; no cookies are modified or created) |
 | `tabs` | Open background tabs to load social media profile pages for scraping follower counts |
 | `scripting` | Inject content scripts into loaded profile pages to extract follower counts and other data from the DOM |
@@ -224,7 +224,7 @@ A ready-to-use privacy policy is included in the repository at `PRIVACY_POLICY.m
 - **Read-only operation**: The extension reads data from social media profiles. It never posts, modifies, or deletes anything on any platform.
 - **Local processing**: All CSV parsing, result aggregation, and database storage happen entirely within the browser. No data is sent to any server controlled by the extension developer.
 - **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, Wikimedia Enterprise at `auth.enterprise.wikimedia.com` and `api.enterprise.wikimedia.com`, YouTube Data API at `www.googleapis.com`), all over HTTPS, and HEAD/GET checks to the websites listed in your CSV (HTTPS unless the CSV gives an `http://` URL).
-- **Credential storage**: Bluesky app passwords, Google API keys, OAuth2 tokens, and Wikimedia Enterprise credentials are stored in `chrome.storage.local`, which is isolated per-extension but stored unencrypted in your Chrome profile folder. Anyone with access to your computer account could read them, so use a dedicated Bluesky app password and an Enterprise account used only for this tool. YouTube OAuth2 tokens are short-lived (typically 1 hour) and grant read-only access. Wikimedia Enterprise access tokens last 24 hours and refresh tokens last 90 days.
+- **Credential storage**: Google API keys, OAuth2 tokens, and Wikimedia Enterprise credentials are stored in `chrome.storage.local`, which is isolated per-extension but stored unencrypted in your Chrome profile folder. Anyone with access to your computer account could read them, so use an Enterprise account used only for this tool. Bluesky needs no credentials; any saved by versions before 1.6.2 are deleted on update. YouTube OAuth2 tokens are short-lived (typically 1 hour) and grant read-only access. Wikimedia Enterprise access tokens last 24 hours and refresh tokens last 90 days.
 - **Content Security Policy**: The manifest enforces a strict CSP that blocks inline scripts and restricts script sources to the extension's own files.
 - **Input validation**: CSV files are validated for required headers before processing. Full profile URLs in the CSV are opened only if they use `https` and belong to that row's platform domain. Website checks refuse private and local-network addresses and are sent without cookies. API responses are checked for expected structure before use. Imported database files are limited to 50 MB and their fields are coerced to plain text.
 - **Message isolation**: The background service worker accepts commands only from the extension's own pages (dashboard and popup), never from the content script that runs on social media sites.

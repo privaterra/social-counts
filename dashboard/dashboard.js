@@ -47,8 +47,6 @@ async function init() {
   const settings = await getSettings();
   $('#input-file-name').value = settings.defaultInputFileName;
   $('#output-file-name').value = settings.defaultOutputFileName;
-  $('#bsky-handle').value = settings.blueskyHandle;
-  $('#bsky-password').value = settings.blueskyAppPassword;
   $('#youtube-api-key').value = settings.youtubeApiKey || '';
   $('#yt-oauth-client-id').value = settings.youtubeOAuthClientId || '';
 
@@ -71,12 +69,6 @@ async function init() {
   $('#log-file-name').value = settings.logFileName || 'social-counts-log.txt';
   logEnabled = settings.logEnabled === true;
   updateLogVisibility();
-
-  if (settings.blueskyHandle) {
-    updateBlueskyStatus(true);
-  } else {
-    updateBlueskyStatus(false);
-  }
 
   $('#wme-enabled').checked = settings.wmeEnabled === true;
   $('#wme-username').value = settings.wmeUsername || '';
@@ -127,7 +119,6 @@ function bindEvents() {
   }
 
   $('#btn-refresh-login').addEventListener('click', checkLogins);
-  $('#btn-save-bsky').addEventListener('click', saveBlueskyCredentials);
   $('#btn-check-file').addEventListener('click', checkFile);
   $('#btn-save-input-default').addEventListener('click', saveInputDefault);
   $('#btn-save-output-default').addEventListener('click', saveOutputDefault);
@@ -651,8 +642,9 @@ async function storeEntryInDb(entry) {
 // === Logins ===
 async function checkLogins() {
   const badges = document.querySelectorAll('.status-item .status-badge');
+  // Badges with an id show API configuration, not cookie-based login, so leave them alone.
   badges.forEach(b => {
-    if (b.id !== 'bluesky-api-status') {
+    if (!b.id) {
       b.className = 'status-badge checking';
       b.textContent = 'Checking...';
     }
@@ -667,32 +659,6 @@ async function checkLogins() {
       item.textContent = loggedIn ? 'Logged In' : 'Not Logged In';
     }
   }
-}
-
-function updateBlueskyStatus(hasCredentials) {
-  const badge = $('#bluesky-api-status');
-  if (hasCredentials) {
-    badge.className = 'status-badge logged-in';
-    badge.textContent = 'API Configured';
-  } else {
-    badge.className = 'status-badge not-logged-in';
-    badge.textContent = 'Not Configured';
-  }
-}
-
-async function saveBlueskyCredentials() {
-  const handle = $('#bsky-handle').value.trim();
-  const password = $('#bsky-password').value.trim();
-  const msgEl = $('#bluesky-status-msg');
-
-  await saveSetting('blueskyHandle', handle);
-  await saveSetting('blueskyAppPassword', password);
-
-  updateBlueskyStatus(!!handle);
-
-  msgEl.className = 'msg show success';
-  msgEl.textContent = handle ? 'Bluesky credentials saved.' : 'Bluesky credentials cleared.';
-  setTimeout(() => msgEl.classList.remove('show'), 3000);
 }
 
 // === File Handling ===

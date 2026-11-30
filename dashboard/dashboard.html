@@ -22,7 +22,7 @@
   <div id="options-screen" class="screen">
     <div class="container wide">
       <header>
-        <h1>Social Counts <span class="badge">v1.6.1</span></h1>
+        <h1>Social Counts <span class="badge">v1.6.2</span></h1>
       </header>
 
       <!-- Tab Navigation -->
@@ -63,7 +63,7 @@
             </div>
             <div class="status-item" data-platform="Bluesky">
               <span class="platform-name">Bluesky</span>
-              <span class="status-badge" id="bluesky-api-status">See below</span>
+              <span class="status-badge logged-in" id="bluesky-api-status">Public API</span>
             </div>
             <div class="status-item" data-platform="Wikipedia Enterprise">
               <span class="platform-name">Wikipedia Enterprise</span>
@@ -71,22 +71,6 @@
             </div>
           </div>
           <button id="btn-refresh-login" class="btn btn-secondary btn-sm">Refresh Status</button>
-        </section>
-
-        <!-- Bluesky API -->
-        <section class="card">
-          <h2>Bluesky API Credentials</h2>
-          <p class="hint">Bluesky public API is used for profile lookups. Credentials are optional but improve reliability.</p>
-          <div id="bluesky-status-msg" class="msg"></div>
-          <div class="form-row">
-            <label for="bsky-handle">Handle</label>
-            <input type="text" id="bsky-handle" placeholder="e.g. yourhandle.bsky.social">
-          </div>
-          <div class="form-row">
-            <label for="bsky-password">App Password</label>
-            <input type="password" id="bsky-password" placeholder="App password (not your main password)">
-          </div>
-          <button id="btn-save-bsky" class="btn btn-secondary">Save Bluesky Credentials</button>
         </section>
 
         <!-- YouTube API -->
