@@ -1,19 +1,19 @@
 # Chrome Web Store Listing — Submission Reference
 
-Everything needed to submit Social Counts v1.6.4 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
+Everything needed to submit Social Counts v1.7.0 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
 
-Last reviewed for submission: 2026-12-02 (v1.6.4).
+Last reviewed for submission: 2026-12-02 (v1.7.0).
 
 ---
 
 ## Pre-submission Checklist
 
 - [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
-- [ ] Tag `v1.6.4` and create its GitHub release
+- [ ] Tag `v1.7.0` and create its GitHub release
 - [ ] Run the manual checks from the release test plan in Chrome (a run across every platform, database import, YouTube Google sign-in, Wikimedia Enterprise login, exported CSV in Excel/Sheets)
 - [ ] Capture 1–5 screenshots at 1280x800 (see [Graphics](#graphics))
 - [ ] Confirm the privacy policy URL loads publicly
-- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.4.zip` can be attached to the GitHub release
+- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.7.0.zip` can be attached to the GitHub release
 
 ---
 
@@ -86,10 +86,15 @@ QUICK ACCESS POPUP
 - Stop, Save, and Resume controls without opening the dashboard
 - Shows whether processing is running
 
+CONGRESS KNOWLEDGE (OPTIONAL, OFF BY DEFAULT)
+- Fills in the update pages of the Congress Knowledge app running on your own computer
+- Press Start on the page: Social Counts reads the listed accounts one at a time and types each result into the page's own form
+- Asks for permission for that one local address only when you switch the option on, and gives it back when you switch it off
+
 PRIVACY & SECURITY
 - No account with the developer, no analytics, no tracking
 - Your CSVs, results, and databases stay in your browser
-- The extension contacts only the social media sites and public APIs needed for each lookup, plus the websites listed in your CSV
+- The extension contacts only the social media sites and public APIs needed for each lookup, plus the websites listed in your CSV (and, if you switch the option on, the Congress Knowledge app on your own computer)
 - Profile links in a CSV are opened only on the matching platform's own site, and website checks never reach your local network
 
 Built for researchers, advocacy organizations, congressional offices, and anyone who tracks social media presence across many accounts and platforms.
@@ -113,7 +118,7 @@ English
 
 ### Screenshots (1280x800 or 640x400, at least 1, up to 5)
 
-Plan checked against the v1.6.4 dashboard on 2026-12-02.
+Plan checked against the v1.7.0 dashboard on 2026-12-02.
 
 #### Set up before capturing
 
@@ -158,7 +163,7 @@ Not worth a slot:
 - No API key, password, email address or personal account visible
 - Only public officials' official accounts in the data
 - 1280x800 (or 640x400), PNG or JPEG
-- Versions shown match the submission (the header badge reads **v1.6.4**)
+- Versions shown match the submission (the header badge reads **v1.7.0**)
 
 ### Promotional images (optional)
 - Small promo tile: 440x280
@@ -178,7 +183,7 @@ Gathers follower counts, account status, and activity dates for the social media
 | `storage` | Saves the user's settings (per-platform delays, file name defaults, optional API credentials), resume state for interrupted runs, and partial results. Nothing is synced or sent to the developer. |
 | `cookies` | Reads, without changing, whether login cookies exist for X, Instagram, Facebook, YouTube/Google, and LinkedIn, so the dashboard can show "Logged In" or "Not Logged In" for each. Cookie values are never stored or transmitted. |
 | `tabs` | Opens each profile from the user's CSV in a background tab, waits for it to load, asks the extension's content script for the follower count, and closes the tab. |
-| `scripting` | Scrolls an X (Twitter) profile tab once when the latest post date hasn't loaded yet, so it can be read. Used only on tabs the extension opened itself. |
+| `scripting` | Scrolls an X (Twitter) profile tab once when the latest post date hasn't loaded yet, so it can be read; used only on tabs the extension opened itself. Also registers the optional Congress Knowledge page script (bundled in the package) for the one local address the user enters, only while that option is on. |
 | `downloads` | Saves files the user asks for: results CSV, database exports (JSON/CSV/SQL), issues CSV, statistics report, and log file. |
 | `identity` | Runs the optional Google sign-in (OAuth2, read-only YouTube scope) for the YouTube Data API. Only starts when the user clicks "Sign in with Google". |
 
@@ -196,6 +201,12 @@ Gathers follower counts, account status, and activity dates for the social media
 | `api.enterprise.wikimedia.com`, `auth.enterprise.wikimedia.com` | Optional: sign in to the user's own Wikimedia Enterprise account and look up articles. |
 | `www.googleapis.com` | Optional: YouTube Data API v3 subscriber lookups with the user's API key or Google sign-in. |
 | `*.house.gov`, `*.senate.gov` | Check that members' official websites listed in the CSV are reachable. These checks send no cookies. |
+
+Optional host permissions (`optional_host_permissions`, not granted at install):
+
+| Host | Justification |
+|---|---|
+| `http://localhost/*`, `http://127.0.0.1/*` | Optional and off by default. Requested only when the user switches on the Congress Knowledge option, for the one local address they type (the app runs on their own computer), and given back when they switch it off. Lets the extension's bundled page script fill in that app's update page after the user presses Start there. A match pattern without a port covers every port, so the service worker also checks the exact saved address, port included, on every message. |
 
 Content script note (the content script matches X, Instagram, Facebook, YouTube, and LinkedIn pages): it does nothing on its own. It only reads the page when the extension's background worker sends it a request for a tab the extension opened, and it ignores messages from anywhere else.
 
@@ -216,7 +227,7 @@ Check these data types:
 | Location | No | — |
 | Web history | No | The extension visits only the profiles listed in the user's CSV and records no browsing history. |
 | User activity | No | — |
-| Website content | **Yes** | Public profile data (follower counts, post dates, account status) is read from the profile pages the extension opens, and kept locally in the user's browser. |
+| Website content | **Yes** | Public profile data (follower counts, post dates, account status) is read from the profile pages the extension opens, and kept locally in the user's browser. With the optional Congress Knowledge option on, the account list is read from that app's update page on the user's own computer and the results are typed into that page; nothing goes to the developer. |
 
 Certify all three:
 - [x] I do not sell or transfer user data to third parties, outside of the approved use cases
@@ -243,13 +254,13 @@ Certify all three:
 Build from the release tag so the package contains exactly the released code:
 
 ```bash
-git archive v1.6.4 | tar -x -C /tmp/social-counts-build
+git archive v1.7.0 | tar -x -C /tmp/social-counts-build
 ```
 ```bash
-cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.4.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
+cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.7.0.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
 ```
 
-(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.4 is about 46 KB.
+(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.7.0 is about 52 KB.
 
 ---
 
@@ -257,6 +268,6 @@ cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.4.zip . -x ".*" -
 
 Suggested text:
 
-> Social Counts reads a CSV of social media accounts chosen by the user and collects public follower counts. For X, Instagram, Facebook, YouTube, and LinkedIn it opens each listed profile in a background tab, reads the count with its content script, and closes the tab; the content script is idle on pages the extension didn't open. Bluesky, Wikipedia, and (optionally) YouTube and Wikimedia Enterprise are looked up through their public APIs. All results stay in the user's browser; nothing is sent to the developer and there is no analytics. The cookies permission is read-only and only shows whether the user is logged in to each platform. The identity permission is used only when the user clicks "Sign in with Google" for the optional YouTube Data API.
+> Social Counts reads a CSV of social media accounts chosen by the user and collects public follower counts. For X, Instagram, Facebook, YouTube, and LinkedIn it opens each listed profile in a background tab, reads the count with its content script, and closes the tab; the content script is idle on pages the extension didn't open. Bluesky, Wikipedia, and (optionally) YouTube and Wikimedia Enterprise are looked up through their public APIs. All results stay in the user's browser; nothing is sent to the developer and there is no analytics. The cookies permission is read-only and only shows whether the user is logged in to each platform. The identity permission is used only when the user clicks "Sign in with Google" for the optional YouTube Data API. The optional host permissions for `http://localhost` and `http://127.0.0.1` are requested only if the user switches on the off-by-default Congress Knowledge option, which fills in a page of an app on the user's own computer; nothing is sent anywhere else.
 >
 > To test: open the dashboard (toolbar icon → Open Dashboard → Get Started), choose `sample/sample-input.csv` from the repository (https://github.com/privaterra/social-counts), click Check, then Start Processing. Bluesky, Wikipedia, and website rows work without logging in to anything. The optional API settings need no credentials for this test.

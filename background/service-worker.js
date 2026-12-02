@@ -1,6 +1,7 @@
 import { toCSV } from '../lib/csv.js';
 import { fetchYouTubeViaAPI, validateYouTubeApiKey, validateOAuthToken, getOAuthURL } from '../lib/youtube-api.js';
 import { checkWikipediaEnterprise, validateCredentials as validateWmeCredentials, login as wmeLogin } from '../lib/wikimedia-enterprise.js';
+import { CK_PLATFORMS, normalizeAppOrigin, normalizeCount, fieldsOf, syncCkBridge } from '../lib/ck-bridge.js';
 
 let stopRequested = false;
 
@@ -31,13 +32,85 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.local.remove(['blueskyHandle', 'blueskyAppPassword']);
 });
 
+// Keep the Congress Knowledge page script registered exactly while the option is on and allowed.
+chrome.runtime.onInstalled.addListener(() => { syncCkBridge().catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { syncCkBridge().catch(() => {}); });
+chrome.permissions.onRemoved.addListener(() => { syncCkBridge().catch(() => {}); });
+
 function isTrustedSender(sender) {
   return sender.id === chrome.runtime.id &&
     typeof sender.url === 'string' &&
     sender.url.startsWith(chrome.runtime.getURL(''));
 }
 
+// The page script on the app's own update page, and nothing else. Checked against the
+// saved settings at the moment the message arrives, never against a remembered copy.
+async function isCkSender(sender) {
+  if (sender.id !== chrome.runtime.id) return false;
+  if (sender.frameId !== 0 || !sender.tab || typeof sender.tab.id !== 'number') return false;
+  const { ckEnabled, ckAppOrigin } = await chrome.storage.local.get({ ckEnabled: false, ckAppOrigin: '' });
+  const origin = normalizeAppOrigin(ckAppOrigin);
+  if (ckEnabled !== true || !origin) return false;
+  // sender.url stays at the address the document was loaded at, while the app moves between
+  // its pages with history.pushState; Chrome reflects that move in sender.tab.url. Both must be
+  // on the saved address (pushState cannot change the origin), and the path is the tab's.
+  let docUrl, tabUrl;
+  try {
+    docUrl = new URL(sender.url || '');
+    tabUrl = new URL(sender.tab.url || '');
+  } catch { return false; }
+  return docUrl.origin === origin && tabUrl.origin === origin &&
+    /^\/social-updates\/\d{1,12}\/?$/.test(tabUrl.pathname);
+}
+
+let ckBusy = false;
+
+async function handleCk(message, sender) {
+  if (!(await isCkSender(sender))) return { ok: false, reason: 'not_allowed' };
+
+  if (message.action === 'ckHello') return { ok: true };
+
+  if (message.action === 'ckWait') {
+    const seconds = Math.min(120, Math.max(1, Number(message.seconds) || 1));
+    await new Promise(r => setTimeout(r, seconds * 1000));
+    return { ok: true };
+  }
+
+  // ckReadOne
+  if (ckBusy || processingState.active) return { ok: false, reason: 'busy' };
+  const platform = normalizePlatform(String(message.platform || '').slice(0, 20));
+  const username = String(message.username || '').slice(0, 300);
+  if (!CK_PLATFORMS.includes(platform) || !username) return { ok: false, reason: 'not_allowed' };
+  ckBusy = true;
+  try {
+    return { ok: true, fields: fieldsOf(await readOneForCk(platform, username)) };
+  } finally {
+    ckBusy = false;
+  }
+}
+
+// One account for an update page: the page is read as for a standalone run, with the same
+// one retry. No saved key or sign-in is used, and nothing is stored or downloaded.
+async function readOneForCk(platform, username) {
+  let data;
+  try {
+    data = await scrapeProfile(platform, username);
+    const nothing = d => (!d.followers || d.followers === 'N/A') && (!d.lastPosted || d.lastPosted === 'N/A');
+    if (!data.error && nothing(data)) {
+      const again = await scrapeProfile(platform, username, { waitTime: 6000 });
+      if (!again.error && !nothing(again)) data = again;
+    }
+  } catch (e) {
+    data = { error: 'failed' };
+  }
+  return data;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message && (message.action === 'ckHello' || message.action === 'ckReadOne' || message.action === 'ckWait')) {
+    handleCk(message, sender).then(sendResponse, () => sendResponse({ ok: false, reason: 'failed' }));
+    return true;
+  }
   // Content scripts run on third-party pages; only extension pages may drive the worker.
   if (!isTrustedSender(sender)) return false;
   if (message.action === 'processEntries') {
@@ -279,20 +352,6 @@ async function checkLoginStatus() {
     results[name] = loggedIn;
   }
   return results;
-}
-
-function normalizeCount(raw) {
-  if (raw == null || raw === 'N/A' || raw === 'Error' || raw === '') return raw;
-  const str = String(raw).trim().replace(/,/g, '');
-  const match = str.match(/^([\d.]+)\s*([KkMmBb]?)$/);
-  if (!match) return raw;
-  const num = parseFloat(match[1]);
-  if (isNaN(num)) return raw;
-  const suffix = match[2].toUpperCase();
-  const multipliers = { '': 1, 'K': 1_000, 'M': 1_000_000, 'B': 1_000_000_000 };
-  const multiplier = multipliers[suffix];
-  if (multiplier == null) return raw;
-  return String(Math.round(num * multiplier));
 }
 
 const DEFAULT_PLATFORM_DELAYS = {

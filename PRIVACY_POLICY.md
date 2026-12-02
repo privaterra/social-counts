@@ -1,7 +1,7 @@
 # Privacy Policy — Social Counts Chrome Extension
 
 **Effective date:** 2024-12-01
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 ## Overview
 
@@ -54,8 +54,13 @@ The extension makes outbound requests only to the following (all HTTPS, except a
 | `auth.enterprise.wikimedia.com` | Wikimedia Enterprise API — authenticate and obtain access tokens (optional, user-configured) |
 | Website URLs in the user's CSV (typically `*.house.gov` / `*.senate.gov`) | HTTP HEAD/GET without cookies — verify website accessibility. Private and local-network addresses are refused |
 | Social media profile URLs on the supported platforms' own domains | Load profile pages in background tabs for DOM scraping |
+| The Congress Knowledge app on the user's own computer (`http://localhost` or `http://127.0.0.1`; optional, off by default) | Results typed into the app's update page and saved by the app's own form; see [Congress Knowledge Option](#congress-knowledge-option) |
 
 No data is sent to any third-party analytics, advertising, or tracking service.
+
+## Congress Knowledge Option
+
+This option is off by default. With it on, the extension reads a list of accounts from an update page of Congress Knowledge, an app running on the user's own computer, and types the results (follower count, latest post date, account status and the time of the reading) into that page's own forms, which the app then saves. That local page is the one new destination, it is on the user's own computer, and it is used only when the user has switched the option on and pressed **Start** on the page. Chrome's permission for that address (`http://localhost` or `http://127.0.0.1`) is asked for at the moment the option is switched on, and given back when it is switched off. While the option is on, the extension's page script is present on the pages of that local address and reads nothing from them except the list on an update page. Such a run uses none of the extension's saved credentials, files or collections, and stores nothing in its storage or database.
 
 ## Credential Storage
 

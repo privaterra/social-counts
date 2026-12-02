@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Social Counts",
-  "version": "1.6.4",
+  "version": "1.7.0",
   "description": "Gather follower counts, store results in a database, and generate reports from social media account CSV files",
   "permissions": [
     "storage",
@@ -25,6 +25,10 @@
     "https://*.house.gov/*",
     "https://*.senate.gov/*",
     "https://www.googleapis.com/*"
+  ],
+  "optional_host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"

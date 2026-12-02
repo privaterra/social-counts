@@ -22,7 +22,7 @@
   <div id="options-screen" class="screen">
     <div class="container wide">
       <header>
-        <h1>Social Counts <span class="badge">v1.6.4</span></h1>
+        <h1>Social Counts <span class="badge">v1.7.0</span></h1>
       </header>
 
       <!-- Tab Navigation -->
@@ -156,6 +156,32 @@
               <button id="btn-refresh-wme" class="btn btn-secondary btn-sm">Refresh Token</button>
             </div>
             <div id="wme-token-status" class="hint" style="margin-top:8px;"></div>
+          </div>
+        </section>
+
+        <!-- Congress Knowledge -->
+        <section class="card">
+          <h2>Congress Knowledge</h2>
+          <p class="hint">With this on, Social Counts reads the accounts that an update page of Congress Knowledge lists, on this computer, and types the results into that page. It sends nothing anywhere else, and uses none of this extension's saved keys, sign-ins, files or collections for such a run.</p>
+          <div id="ck-msg" class="msg"></div>
+
+          <div class="form-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="ck-enabled">
+              <span class="toggle-switch"></span>
+              <span>Work with Congress Knowledge on this computer</span>
+            </label>
+          </div>
+
+          <div id="ck-settings-section" style="display:none;">
+            <div class="form-row">
+              <label for="ck-app-origin">Congress Knowledge address</label>
+              <div class="input-group">
+                <input type="text" id="ck-app-origin" placeholder="http://localhost:3210" maxlength="100" spellcheck="false" autocomplete="off">
+                <button id="btn-save-ck" class="btn btn-secondary btn-sm">Save</button>
+              </div>
+            </div>
+            <div id="ck-status" class="hint" style="margin-top:8px;"></div>
           </div>
         </section>
 

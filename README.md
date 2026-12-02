@@ -63,6 +63,8 @@ Open the dashboard and click **Get Started** to continue.
 
 **Wikimedia Enterprise API** — Optional. Uses the [Wikimedia Enterprise API](https://enterprise.wikimedia.com/docs/) for Wikipedia lookups, providing watchers count and richer article metadata. Requires a Wikimedia Enterprise account ([dashboard.enterprise.wikimedia.com](https://dashboard.enterprise.wikimedia.com/dashboard)). When enabled, the extension authenticates with your credentials, obtains a 24-hour access token (with a 90-day refresh token), and auto-refreshes tokens as needed during processing. Falls back to the free MediaWiki API automatically if the Enterprise API is unavailable. Free tier includes 50,000 requests/month.
 
+**Congress Knowledge** — Optional, off by default. Lets Social Counts fill in an update page of the Congress Knowledge app running on this computer. See [Working with Congress Knowledge](#working-with-congress-knowledge).
+
 **Rate Limiting** — Configurable per-platform delays between requests. Delays auto-increase when rate limiting is detected during processing. Each platform has an independent delay setting (e.g., 6s for X, 10s for LinkedIn, 1s for Bluesky API).
 
 **Resume** — When enabled, processing progress is saved after each entry so you can resume where you left off if stopped or interrupted.
@@ -163,8 +165,10 @@ social-counts/
 ├── background/
 │   └── service-worker.js      # Background processing, API calls, tab management
 ├── content/
-│   └── scraper.js             # Content script for DOM scraping
+│   ├── scraper.js             # Content script for DOM scraping
+│   └── ck-bridge.js           # Congress Knowledge update-page script (registered only while the option is on)
 ├── lib/
+│   ├── ck-bridge.js           # Congress Knowledge option: address check, permission, page values, registration
 │   ├── csv.js                 # CSV parsing, validation & generation
 │   ├── database.js            # IndexedDB wrapper (collections, entries, runs, import/export)
 │   ├── storage.js             # Chrome storage helpers
@@ -172,7 +176,10 @@ social-counts/
 │   └── wikimedia-enterprise.js # Wikimedia Enterprise API client (login, token refresh, article lookup)
 ├── icons/                     # Extension icons (16, 48, 128px)
 ├── sample/
-│   └── sample-input.csv       # Example input file
+│   ├── sample-input.csv       # Example input file
+│   └── ck/                    # Sample Congress Knowledge update page for trying the option
+├── tests/
+│   └── ck-bridge.test.mjs     # Node tests (node --test tests/*.test.mjs)
 ├── INSTALL.md                 # Installation, packaging & YouTube API setup guide
 ├── STORE_LISTING.md           # Chrome Web Store submission details
 └── PRIVACY_POLICY.md          # Privacy policy for Chrome Web Store
@@ -188,6 +195,29 @@ social-counts/
 
 Processing progress is saved after each entry when resume is enabled, allowing you to stop and continue later. Results can optionally be stored in a named IndexedDB database for persistence across runs and export. The extension popup provides quick access to stop, save, and resume controls without opening the full dashboard.
 
+## Working with Congress Knowledge
+
+Congress Knowledge is a separate app that runs on your own computer (by default at `http://localhost:3210`). It can make an **update page** that lists accounts, each with a small form. With this option on, Social Counts reads those accounts and types the results into the page for you.
+
+1. In the Social Counts dashboard, under **Setup › Congress Knowledge**, switch on **Work with Congress Knowledge on this computer**. Change the address if the app runs elsewhere (it must be `http://localhost` or `http://127.0.0.1`, with a port if needed) and press **Save**.
+2. Chrome asks for permission to use that local address. Allow it.
+3. In Congress Knowledge, press **Update** for a member, a list or a contact.
+4. On the update page that opens, a **Social Counts** bar appears in the bottom-right corner. Press **Start**. Social Counts reads the listed accounts one at a time, at the pace the page sets, types each result into that account's form and presses its Save button. **Stop** ends the sitting after the account in hand.
+
+Things to know:
+- Be logged in to X, Instagram, Facebook, YouTube and LinkedIn in the same Chrome profile; otherwise those accounts come back with no figures.
+- Bluesky, Wikipedia and websites are read by Congress Knowledge itself, so the bar passes them over.
+- Such a run uses none of this extension's saved keys, sign-ins, files or collections, writes nothing to its storage or database, downloads nothing, and sends nothing anywhere except into the form on the local page.
+- If four readings of one platform fail in a row, the rest of that platform's accounts are left as they are for that sitting.
+- If Social Counts is busy with a CSV run of its own, the bar says so; start again when it has finished.
+- Switching the option off removes the page script and gives the local-address permission back.
+
+To try it without the app, serve the sample page and open `http://localhost:3210/social-updates/1/`:
+
+```bash
+python3 -m http.server 3210 --bind 127.0.0.1 --directory sample/ck
+```
+
 ## Permissions
 
 | Permission | Why It's Needed |
@@ -195,9 +225,10 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 | `storage` | Save settings, default filenames, YouTube API credentials, Wikimedia Enterprise credentials, and resume state |
 | `cookies` | Detect whether you're logged into each platform |
 | `tabs` | Open social media profile pages in background tabs for scraping |
-| `scripting` | Inject content scripts into profile pages to extract data |
+| `scripting` | Scroll X profile tabs the extension opened; register the Congress Knowledge page script while that option is on |
 | `downloads` | Save output files (CSV results, database exports, log files) |
 | `identity` | (Optional) Initiate Google OAuth2 sign-in for YouTube Data API access |
+| `http://localhost/*`, `http://127.0.0.1/*` (optional) | Requested only when you switch on the Congress Knowledge option, for the one local address you enter; given back when you switch it off |
 
 ## Troubleshooting
 
@@ -214,6 +245,13 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 - **Wikipedia rows show "Rate Limited"** — Wikipedia refused requests because too many arrived too quickly. Each refused lookup is retried once; after 4 in a row the remaining Wikipedia rows are skipped. Keep rate limiting on (or raise the Wikipedia delay), wait a few minutes, then resume or re-run the issues CSV from the Report tab.
 
 ## Release Notes
+
+### 1.7.0
+- **New: Congress Knowledge option** (off by default). Reads the accounts listed on an update page of the Congress Knowledge app on this computer and types each result into that page's form, after you press **Start** in the Social Counts bar on the page. See [Working with Congress Knowledge](#working-with-congress-knowledge).
+  - Asks for permission for the one local address you enter (`http://localhost` or `http://127.0.0.1`) only when you switch it on, and gives it back when you switch it off. Someone who never uses the option is asked for nothing new.
+  - Only the extension's own script, on an update page at that address, can ask for a reading; every other page is still refused.
+  - Uses none of the saved keys, sign-ins, files or collections, and stores, downloads and sends nothing else.
+- Node tests for the option's shared code: `node --test tests/*.test.mjs`
 
 ### 1.6.4
 - **Fixed:** unreachable websites were counted as successful. They now show **Unreachable** with Process Status **not_obtained**, so they appear in the Report tab's issues list and the re-run CSV, without triggering rate-limit detection. Runs from earlier versions may include `ok` website rows whose Status reads "Unreachable".
