@@ -449,7 +449,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     if (result.error && result.invalidInput) {
       delete result.invalidInput;
       result.processStatus = 'error';
-      result.status = 'Invalid URL';
+      result.status = result.status || 'Invalid URL';
       logV(`  Status: ERROR (invalid input, not counted toward rate limiting)`);
     } else if (result.error) {
       result.processStatus = 'error';
@@ -477,9 +477,11 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
           isNotice: true, logLines: drainLogLines(),
         }).catch(() => {});
       }
-    } else if ((!result.followers || result.followers === 'N/A') &&
-               (!result.lastPosted || result.lastPosted === 'N/A') &&
-               !isApiPlatform) {
+    } else if (result.notObtained ||
+               ((!result.followers || result.followers === 'N/A') &&
+                (!result.lastPosted || result.lastPosted === 'N/A') &&
+                !isApiPlatform)) {
+      delete result.notObtained;
       result.processStatus = 'not_obtained';
       logV(`  Status: NOT_OBTAINED`);
     } else {
@@ -815,14 +817,14 @@ async function checkWebsite(url) {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL scheme' };
+      return { error: `Invalid URL scheme: ${url}`, invalidInput: true, followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL scheme' };
     }
     if (isPrivateHost(parsed.hostname)) {
-      return { followers: 'N/A', lastPosted: 'N/A', status: 'Blocked (private address)' };
+      return { error: `Private address not allowed: ${url}`, invalidInput: true, followers: 'N/A', lastPosted: 'N/A', status: 'Blocked (private address)' };
     }
     url = parsed.href;
   } catch {
-    return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL' };
+    return { error: `Invalid URL: ${url}`, invalidInput: true, followers: 'N/A', lastPosted: 'N/A', status: 'Invalid URL' };
   }
 
   const fetchOpts = { mode: 'no-cors', credentials: 'omit' };
@@ -833,14 +835,12 @@ async function checkWebsite(url) {
   } catch {
     try {
       logV(`    Website GET fallback: ${url}`);
-      const resp = await fetch(url, fetchOpts);
-      return {
-        followers: 'N/A', lastPosted: 'N/A',
-        status: resp.ok ? 'Accessible' : `HTTP ${resp.status}`,
-      };
+      // no-cors responses are opaque (status 0), so any response at all means the site is reachable.
+      await fetch(url, fetchOpts);
+      return { followers: 'N/A', lastPosted: 'N/A', status: 'Accessible' };
     } catch (e) {
       logV(`    Website unreachable: ${e.message}`);
-      return { followers: 'N/A', lastPosted: 'N/A', status: 'Unreachable' };
+      return { followers: 'N/A', lastPosted: 'N/A', status: 'Unreachable', notObtained: true };
     }
   }
 }

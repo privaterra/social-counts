@@ -208,11 +208,18 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 - **YouTube API key error "API keys are not supported"** — The YouTube Data API v3 is not enabled in your Google Cloud project. Enable it under APIs & Services > Library, or switch to the OAuth2 method instead. See [INSTALL.md](INSTALL.md) for details.
 - **Need more detail on what happened** — Enable the **Log File** option before processing. The verbose log captures every request, response, timing detail, and error for troubleshooting.
 - **"Not Obtained" on Facebook or Instagram** — Usually a personal Facebook profile (not a public Page) or a private Instagram account. These don't show follower counts to other users, so retrying won't help; use the member's official Page or public account instead.
-- **"Invalid URL" status** — The Username is a full URL that isn't `https` or doesn't belong to that row's platform. Fix the URL or use a plain handle.
+- **"Invalid URL" status** — The Username is a full URL that isn't `https` or doesn't belong to that row's platform (for website rows: a malformed address). Fix the URL or use a plain handle.
+- **Website rows show "Unreachable" / Not Obtained** — The site didn't respond (down, moved, or the domain no longer exists). These rows are listed in the Report tab's issues CSV so you can re-check them later; they don't count toward rate limiting. "Blocked (private address)" means the URL points at a local-network address, which the extension never contacts.
 - **Import says "Missing required column"** — The CSV needs `Member`, `Platform`, and `Username` headers (any letter case).
 - **Wikipedia rows show "Rate Limited"** — Wikipedia refused requests because too many arrived too quickly. Each refused lookup is retried once; after 4 in a row the remaining Wikipedia rows are skipped. Keep rate limiting on (or raise the Wikipedia delay), wait a few minutes, then resume or re-run the issues CSV from the Report tab.
 
 ## Release Notes
+
+### 1.6.4
+- **Fixed:** unreachable websites were counted as successful. They now show **Unreachable** with Process Status **not_obtained**, so they appear in the Report tab's issues list and the re-run CSV, without triggering rate-limit detection. Runs from earlier versions may include `ok` website rows whose Status reads "Unreachable".
+- **Fixed:** invalid or blocked website URLs ("Invalid URL", "Invalid URL scheme", "Blocked (private address)") were counted as successful. They now count as input errors, which don't affect rate-limit detection.
+- **Fixed:** a reachable site could be reported as `HTTP 0` when the first check failed but the fallback succeeded; it now reads **Accessible**
+- **Fixed:** a database created with **Create New** on the Database tab now appears in the **Import into** list straight away
 
 ### 1.6.3
 - **Fixed:** Wikipedia lookups that the API refused (for example `HTTP 429`, "too many requests") were counted as successful. They now count as errors with status **Rate Limited** (or `HTTP <code>`), so they appear in the Report tab's issues list and trigger the usual rate-limit backoff. Runs from earlier versions may have hidden such rows; check the Status column for `HTTP 429`.
