@@ -132,6 +132,10 @@ Plan checked against the v1.7.0 dashboard on 2026-12-02.
 5. **Leave Rate Limiting on** (the defaults). Wikipedia throttles bursts of requests. Rows it refuses show **Rate Limited** with Process Status `error`, and after 4 in a row the remaining Wikipedia rows are skipped.
    - If that happens, wait a few minutes and resume, so the screenshots show a clean run.
 6. **Create a database** (e.g. "119th Congress"), select it on the Setup tab, then run the CSV so the Database tab has entries and a run.
+7. **For the Congress Knowledge shot:**
+   - Start Congress Knowledge itself. Don't use `sample/ck`: its banner says it isn't the real app.
+   - In Social Counts, switch on the option and allow Chrome's permission for the app's address.
+   - In the app, press **Update** for a **member or a list of members**, not a contact: contacts can be private people.
 
 #### How to capture at exactly 1280x800
 
@@ -150,8 +154,10 @@ The first screenshot is the one the store shows largest, so lead with results.
 | 1 | **Setup → Processing Status + Results** (after a run) | Scroll so the "Processing Status" card (100%, "Done", green log lines) is at the top, with the first rows of the Results table below it | The core job: a CSV turned into follower counts across platforms |
 | 2 | **Setup → Processing Status, mid-run** | Start a run and capture at roughly 40–60%, with the progress bar, ETA and several platforms in the log | Live progress, ETA and per-entry status |
 | 3 | **Statistics tab** | Top of the tab: Platform Statistics table, plus the start of Top 10 Rankings | Per-platform success rates and rankings |
-| 4 | **Setup → Login Status** | Top of the Setup tab: all badges green, Bluesky shows "Public API" | Which platforms are ready, at a glance |
+| 4 | **Congress Knowledge update page, mid-sitting** | The app's update page with the device toolbar set as above. Press **Start** in the Social Counts bar and capture after 2–3 accounts have saved: the bar at the bottom right reads "Reading 3 of 12 · instagram" with **Stop**, saved accounts above it, and the next ones still waiting. Scroll so the bar doesn't cover an account being shown | The optional Congress Knowledge option: Social Counts filling in the app's own forms on your computer |
 | 5 | **Database tab** | The demo database selected, so entry and run counts show, with the Import Database card below | Tracking results over time; import and export |
+
+Alternate (the store allows only 5): **Setup → Login Status**, the top of the Setup tab with every badge green and Bluesky showing "Public API". Use it instead of shot 4 if you'd rather not show the Congress Knowledge option, which most users won't have.
 
 Not worth a slot:
 - The welcome screen: it's a logo and one button.
@@ -162,6 +168,7 @@ Not worth a slot:
 
 - No API key, password, email address or personal account visible
 - Only public officials' official accounts in the data
+- On the Congress Knowledge shot: no contact, note or other private record from the app, and no user name or email in the app's own header or menus
 - 1280x800 (or 640x400), PNG or JPEG
 - Versions shown match the submission (the header badge reads **v1.7.0**)
 
