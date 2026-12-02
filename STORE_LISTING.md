@@ -1,19 +1,19 @@
 # Chrome Web Store Listing — Submission Reference
 
-Everything needed to submit Social Counts v1.6.2 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
+Everything needed to submit Social Counts v1.6.3 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
 
-Last reviewed for submission: 2026-11-30 (v1.6.2).
+Last reviewed for submission: 2026-12-02 (v1.6.3).
 
 ---
 
 ## Pre-submission Checklist
 
 - [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
-- [ ] Tag `v1.6.2` and create its GitHub release
+- [ ] Tag `v1.6.3` and create its GitHub release
 - [ ] Run the manual checks from the release test plan in Chrome (a run across every platform, database import, YouTube Google sign-in, Wikimedia Enterprise login, exported CSV in Excel/Sheets)
 - [ ] Capture 1–5 screenshots at 1280x800 (see [Graphics](#graphics))
 - [ ] Confirm the privacy policy URL loads publicly
-- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.2.zip` can be attached to the GitHub release
+- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.3.zip` can be attached to the GitHub release
 
 ---
 
@@ -113,7 +113,7 @@ English
 
 ### Screenshots (1280x800 or 640x400, at least 1, up to 5)
 
-Plan checked against the v1.6.2 dashboard on 2026-11-30.
+Plan checked against the v1.6.3 dashboard on 2026-12-02.
 
 #### Set up before capturing
 
@@ -123,14 +123,14 @@ Plan checked against the v1.6.2 dashboard on 2026-11-30.
 4. **Demo CSV, about 12–15 rows:**
    - Public officials' official accounts across all platforms; extend `sample/sample-input.csv`.
    - Avoid personal Facebook profiles and private Instagram accounts; they return "Not Obtained".
-   - Keep member names short where you can, because long names wrap onto 3–4 lines in the results table.
-5. **Leave Rate Limiting on** (the defaults). In a test run with throttling off, Wikipedia answered `HTTP 429` (too many requests).
-   - Before capturing, check that no row's **Status** reads `HTTP 429`. Known bug: those rows still count as `ok` in Process Status and Statistics.
+   - Long member names may wrap onto two lines in the results table; shorter ones look tidier.
+5. **Leave Rate Limiting on** (the defaults). Wikipedia throttles bursts of requests. Rows it refuses show **Rate Limited** with Process Status `error`, and after 4 in a row the remaining Wikipedia rows are skipped.
+   - If that happens, wait a few minutes and resume, so the screenshots show a clean run.
 6. **Create a database** (e.g. "119th Congress"), select it on the Setup tab, then run the CSV so the Database tab has entries and a run.
 
 #### How to capture at exactly 1280x800
 
-The dashboard content is a narrow centred column (800 px wide), so a plain 1280x800 window is mostly empty margin, and small text is hard to read in the store's thumbnails. Capture at **125% zoom**:
+At 100% the dashboard's 13px table text is hard to read in the store's thumbnails. Capture at **125% zoom**, where the content fills the frame and every table fits without scrolling sideways:
 
 1. Open DevTools (`F12`), then turn on the device toolbar (`Ctrl+Shift+M` / `Cmd+Shift+M`).
 2. Choose **Responsive** and set **1024 × 640** with a device pixel ratio of **1.25** (add it under the toolbar's ⋮ menu → *Add device pixel ratio* if it isn't shown).
@@ -153,21 +153,12 @@ Not worth a slot:
 - The toolbar popup: 360 px wide, so it would need pasting onto a 1280x800 background. It's better saved for a promo tile.
 - The Top 10 *growth* table: it stays empty until a database has runs on different days with changed counts.
 
-#### Known layout issues that show in screenshots
-
-These are optional fixes before capturing. Without them, the screenshots are still usable.
-
-- **Results table:** member names and usernames wrap onto several lines, and follower counts have no thousands separators (`2211198`).
-- **Platform Statistics table:** too wide for the column, so it shows a horizontal scrollbar and cuts off the "% Errors" column.
-
-Both come from `.container.wide { max-width: 800px; }` in `dashboard/dashboard.css`. Widening it, for example to 1100px, and formatting counts would fix them.
-
 #### Final check for every image
 
 - No API key, password, email address or personal account visible
 - Only public officials' official accounts in the data
 - 1280x800 (or 640x400), PNG or JPEG
-- Versions shown match the submission (the header badge reads **v1.6.2**)
+- Versions shown match the submission (the header badge reads **v1.6.3**)
 
 ### Promotional images (optional)
 - Small promo tile: 440x280
@@ -252,13 +243,13 @@ Certify all three:
 Build from the release tag so the package contains exactly the released code:
 
 ```bash
-git archive v1.6.2 | tar -x -C /tmp/social-counts-build
+git archive v1.6.3 | tar -x -C /tmp/social-counts-build
 ```
 ```bash
-cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.2.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
+cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.3.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
 ```
 
-(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.2 is about 46 KB.
+(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.3 is about 46 KB.
 
 ---
 
