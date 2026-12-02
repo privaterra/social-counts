@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Social media update 1 · Congress Knowledge sample</title>
+  <link rel="stylesheet" href="/sample.css">
+</head>
+<body>
+  <main>
+    <p class="banner">Sample update page for testing the Social Counts option. Not the real Congress Knowledge app. Serve with:
+      <code>python3 -m http.server 3210 --bind 127.0.0.1 --directory sample/ck</code></p>
+    <nav><a href="/" data-nav>Home (moves without a page load)</a></nav>
+    <h1>Social media update · run 1</h1>
+    <p>Add <code>?reject=2</code> to the address to make the page refuse account 2, as the app does with values it does not accept.</p>
+
+    <section data-ck-social-run="1" data-ck-contract="1" data-ck-state="open"
+             data-ck-pace='{"X":1,"instagram":1,"facebook":1,"youtube":1,"linkedin":1}' data-ck-cap="3">
+
+      <article class="account" data-ck-account="1" data-ck-platform="X" data-ck-username="@NASA" data-ck-member="NASA" data-ck-done="no">
+        <h2>NASA · X · @NASA</h2>
+        <form method="post" action="/social-updates/1/save">
+          <label>Followers <input type="text" name="followers" inputmode="numeric" autocomplete="off"></label>
+          <input type="hidden" name="lastUpdated">
+          <input type="hidden" name="status">
+          <input type="hidden" name="processStatus">
+          <input type="hidden" name="checkedAt">
+          <input type="hidden" name="run" value="1">
+          <input type="hidden" name="account" value="1">
+          <button type="submit" data-ck-save>Save</button>
+        </form>
+      </article>
+
+      <article class="account" data-ck-account="2" data-ck-platform="instagram" data-ck-username="@nasa" data-ck-member="NASA" data-ck-done="no">
+        <h2>NASA · Instagram · @nasa</h2>
+        <form method="post" action="/social-updates/1/save">
+          <label>Followers <input type="text" name="followers" inputmode="numeric" autocomplete="off"></label>
+          <input type="hidden" name="lastUpdated">
+          <input type="hidden" name="status">
+          <input type="hidden" name="processStatus">
+          <input type="hidden" name="checkedAt">
+          <input type="hidden" name="run" value="1">
+          <input type="hidden" name="account" value="2">
+          <button type="submit" data-ck-save>Save</button>
+        </form>
+      </article>
+
+      <article class="account" data-ck-account="3" data-ck-platform="youtube" data-ck-username="https://example.com/@sample-channel" data-ck-member="Rep. Sample Member (D-OR-03)" data-ck-done="no">
+        <h2>Rep. Sample Member (D-OR-03) · YouTube · address not on youtube.com (expect "Invalid URL")</h2>
+        <form method="post" action="/social-updates/1/save">
+          <label>Followers <input type="text" name="followers" inputmode="numeric" autocomplete="off"></label>
+          <input type="hidden" name="lastUpdated">
+          <input type="hidden" name="status">
+          <input type="hidden" name="processStatus">
+          <input type="hidden" name="checkedAt">
+          <input type="hidden" name="run" value="1">
+          <input type="hidden" name="account" value="3">
+          <button type="submit" data-ck-save>Save</button>
+        </form>
+      </article>
+
+      <article class="account" data-ck-account="4" data-ck-platform="linkedin" data-ck-username="https://www.linkedin.com/company/nasa/" data-ck-member="NASA" data-ck-done="no">
+        <h2>NASA · LinkedIn · company page (waits for a second sitting: the cap is 3)</h2>
+        <form method="post" action="/social-updates/1/save">
+          <label>Followers <input type="text" name="followers" inputmode="numeric" autocomplete="off"></label>
+          <input type="hidden" name="lastUpdated">
+          <input type="hidden" name="status">
+          <input type="hidden" name="processStatus">
+          <input type="hidden" name="checkedAt">
+          <input type="hidden" name="run" value="1">
+          <input type="hidden" name="account" value="4">
+          <button type="submit" data-ck-save>Save</button>
+        </form>
+      </article>
+
+      <article class="account app-reads">
+        <h2>Rep. Sample Member (D-OR-03) · Bluesky · @sample-member.bsky.social</h2>
+        <p>Read by the app itself: no <code>data-ck-account</code>, so Social Counts passes it over.</p>
+      </article>
+    </section>
+  </main>
+  <script src="/sample.js"></script>
+</body>
+</html>

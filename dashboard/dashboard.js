@@ -6,6 +6,7 @@ import {
   getCollectionEntries, getCollectionEntryCount, saveRun, getLastRun, getRuns,
   exportAsJSON, exportAsCSV, exportAsSQL, importFromCSV, importFromJSON,
 } from '../lib/database.js';
+import { normalizeAppOrigin, permissionPattern, syncCkBridge } from '../lib/ck-bridge.js';
 
 let csvContent = null;
 let parsedEntries = [];
@@ -76,6 +77,13 @@ async function init() {
   updateWmeVisibility();
   updateWmeTokenStatus(settings);
   updateWmeStatusBadge(settings);
+
+  ckSavedOrigin = normalizeAppOrigin(settings.ckAppOrigin || '');
+  ckSavedEnabled = settings.ckEnabled === true;
+  $('#ck-enabled').checked = ckSavedEnabled;
+  $('#ck-app-origin').value = settings.ckAppOrigin || 'http://localhost:3210';
+  updateCkVisibility();
+  refreshCkStatus();
 
   activeCollection = settings.defaultCollection || '';
   await refreshDbSelectors();
@@ -161,6 +169,13 @@ function bindEvents() {
   $('#wme-enabled').addEventListener('change', updateWmeVisibility);
   $('#btn-save-wme').addEventListener('click', saveWmeCredentials);
   $('#btn-refresh-wme').addEventListener('click', refreshWmeToken);
+
+  // Congress Knowledge
+  $('#ck-enabled').addEventListener('change', () => {
+    if ($('#ck-enabled').checked) enableCk();
+    else disableCk();
+  });
+  $('#btn-save-ck').addEventListener('click', enableCk);
 
   // Database selector on setup tab
   $('#db-select').addEventListener('change', () => {
@@ -415,6 +430,90 @@ async function refreshWmeToken() {
     msgEl.textContent = `Refresh failed: ${result.error}`;
   }
   setTimeout(() => msgEl.classList.remove('show'), 5000);
+}
+
+// === Congress Knowledge ===
+// Known synchronously, so the click handlers can ask Chrome for the permission before any await.
+let ckSavedOrigin = null;
+let ckSavedEnabled = false;
+
+function updateCkVisibility(forceShow = false) {
+  $('#ck-settings-section').style.display = ($('#ck-enabled').checked || forceShow) ? '' : 'none';
+}
+
+function showCkMsg(text, type) {
+  const msgEl = $('#ck-msg');
+  msgEl.className = `msg show ${type}`;
+  msgEl.textContent = text;
+  setTimeout(() => msgEl.classList.remove('show'), 8000);
+}
+
+async function refreshCkStatus() {
+  const statusEl = $('#ck-status');
+  try {
+    const { ckEnabled: wasOn } = await chrome.storage.local.get({ ckEnabled: false });
+    const result = await syncCkBridge();
+    ckSavedEnabled = result.enabled;
+    $('#ck-enabled').checked = result.enabled;
+    let missing = false;
+    if (result.enabled) {
+      statusEl.textContent = `On. Permission granted for ${ckSavedOrigin}, and the page script is registered.`;
+    } else if (wasOn && !result.granted) {
+      missing = true;
+      statusEl.textContent = 'The permission is missing. Press Save to ask for it again.';
+    } else {
+      statusEl.textContent = 'Off.';
+    }
+    updateCkVisibility(missing);
+  } catch (e) {
+    statusEl.textContent = `Could not check the Congress Knowledge option: ${e.message}`;
+  }
+}
+
+function enableCk() {
+  const origin = normalizeAppOrigin($('#ck-app-origin').value);
+  if (!origin) {
+    $('#ck-enabled').checked = ckSavedEnabled;
+    updateCkVisibility(true);
+    showCkMsg('The address must start with http://localhost or http://127.0.0.1 and may hold a port, such as http://localhost:3210.', 'error');
+    return;
+  }
+  const oldOrigin = ckSavedOrigin;
+  const otherHost = oldOrigin && new URL(oldOrigin).hostname !== new URL(origin).hostname ? oldOrigin : null;
+
+  // Must be the first asynchronous call in the click handler: Chrome only asks while the click is in hand.
+  chrome.permissions.request({ origins: [permissionPattern(origin)] }).then(async (granted) => {
+    if (!granted) {
+      $('#ck-enabled').checked = false;
+      await chrome.storage.local.set({ ckEnabled: false });
+      await syncCkBridge();
+      if (oldOrigin) await chrome.permissions.remove({ origins: [permissionPattern(oldOrigin)] }).catch(() => {});
+      showCkMsg('Chrome\'s permission for that address was not given, so the option is off.', 'error');
+    } else {
+      await saveSettings({ ckEnabled: true, ckAppOrigin: origin });
+      ckSavedOrigin = origin;
+      $('#ck-app-origin').value = origin;
+      $('#ck-enabled').checked = true;
+      await syncCkBridge();
+      if (otherHost) await chrome.permissions.remove({ origins: [permissionPattern(otherHost)] }).catch(() => {});
+      showCkMsg('Saved. Open an update page of Congress Knowledge and press Start in the Social Counts bar.', 'success');
+    }
+    await refreshCkStatus();
+  }).catch((e) => {
+    $('#ck-enabled').checked = ckSavedEnabled;
+    updateCkVisibility(true);
+    showCkMsg(`Could not ask Chrome for the permission: ${e.message}`, 'error');
+  });
+}
+
+async function disableCk() {
+  await chrome.storage.local.set({ ckEnabled: false });
+  await syncCkBridge();
+  if (ckSavedOrigin) {
+    await chrome.permissions.remove({ origins: [permissionPattern(ckSavedOrigin)] }).catch(() => {});
+  }
+  showCkMsg('Switched off. The page script and the permission for the address were removed.', 'info');
+  await refreshCkStatus();
 }
 
 // === Database ===

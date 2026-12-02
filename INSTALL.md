@@ -29,7 +29,7 @@ When installed, Chrome will request approval for the following permissions. Each
 | `storage` | Save user settings (throttle delays, optional API credentials, file defaults), resume state for interrupted runs, and partial results |
 | `cookies` | Check whether the user is logged into each social media platform (read-only; no cookies are modified or created) |
 | `tabs` | Open background tabs to load social media profile pages for scraping follower counts |
-| `scripting` | Inject content scripts into loaded profile pages to extract follower counts and other data from the DOM |
+| `scripting` | Scroll an X profile tab the extension opened when its latest post hasn't loaded, and register the Congress Knowledge page script while that option is on |
 | `downloads` | Save output files (CSV results, JSON/CSV/SQL database exports, log files) to the user's download folder |
 | `identity` | (Optional) Initiate Google OAuth2 sign-in flow for YouTube Data API access |
 
@@ -44,10 +44,19 @@ The extension requests access to specific domains. No data is sent to these site
 | `www.facebook.com` | Load Facebook pages to scrape follower/like counts from page text |
 | `www.youtube.com` | Load YouTube channel pages to scrape subscriber counts |
 | `www.linkedin.com` | Load LinkedIn profiles to scrape follower counts from page text |
-| `bsky.app`, `public.api.bsky.app` | Call the public Bluesky API to retrieve profile follower counts (no scraping needed) |
+| `public.api.bsky.app` | Call the public Bluesky API to retrieve profile follower counts (no scraping needed) |
 | `en.wikipedia.org` | Call the Wikipedia API to check page existence and last revision date |
 | `www.googleapis.com` | (Optional) Call the YouTube Data API v3 for faster, more reliable subscriber count lookups |
+| `auth.enterprise.wikimedia.com`, `api.enterprise.wikimedia.com` | (Optional) Sign in to and query the Wikimedia Enterprise API |
 | `*.house.gov`, `*.senate.gov` | Perform HEAD/GET requests to verify that congressional member websites are accessible |
+
+### Optional Host Permissions
+
+Not requested at install. Chrome asks for one of these only when you switch on the Congress Knowledge option, for the address you enter, and the extension gives it back when you switch the option off.
+
+| Domain(s) | Purpose |
+|---|---|
+| `http://localhost/*`, `http://127.0.0.1/*` | Run the extension's page script on the Congress Knowledge app on this computer, so it can fill in that app's update page |
 
 ## Setting Up YouTube Data API (Optional)
 
@@ -157,6 +166,45 @@ The Wikimedia Enterprise API provides richer Wikipedia article data than the fre
 
 The free tier provides 50,000 On-demand API requests per month, plus 30 full snapshot downloads and 1,500 snapshot chunk downloads. Rate limit: 10 requests per second. Usage can be monitored on the [Enterprise Dashboard](https://dashboard.enterprise.wikimedia.com/dashboard).
 
+## Working with Congress Knowledge (Optional)
+
+Congress Knowledge is a separate app that runs on your own computer. Its update pages list accounts, each with a small form; with this option on, Social Counts reads those accounts and types the results into the page.
+
+### Switching it on
+
+1. Open the Social Counts dashboard and find the **Congress Knowledge** card on the Setup tab
+2. Switch on **Work with Congress Knowledge on this computer**
+3. If the app does not run at `http://localhost:3210`, type its address and press **Save**. Only `http://localhost` and `http://127.0.0.1` are accepted, with a port if needed
+4. Chrome asks for permission to use that address. Allow it. The status line then reads "On. Permission granted for … and the page script is registered."
+
+### Using it
+
+1. Make sure you are logged in to X, Instagram, Facebook, YouTube and LinkedIn in the same Chrome profile
+2. In Congress Knowledge, press **Update** for a member, a list or a contact
+3. On the update page, press **Start** in the Social Counts bar in the bottom-right corner. **Stop** ends the sitting after the account in hand
+
+Bluesky, Wikipedia and websites are read by Congress Knowledge itself, so the bar passes them over. A reading for the app uses none of the extension's saved keys, sign-ins, files or collections, and writes nothing to its storage or database.
+
+### Switching it off
+
+Switch the option off on the same card. The page script is removed and Chrome's permission for the address is given back. Removing the permission in Chrome's own extension settings switches the option off too.
+
+### Trying it with the sample page
+
+```bash
+python3 -m http.server 3210 --bind 127.0.0.1 --directory sample/ck
+```
+
+Then open `http://localhost:3210/social-updates/1/`. The page echoes what Social Counts types into each form. Add `?reject=2` to the address to see how a refusal by the app is reported.
+
+### Running the tests
+
+```bash
+node --test tests/*.test.mjs
+```
+
+These cover the option's shared code (`lib/ck-bridge.js`) and need no browser. Node 22 or later is assumed.
+
 ## Packaging as .crx File
 
 A `.crx` file is a signed, distributable package for the extension.
@@ -187,7 +235,7 @@ To install a `.crx` file: drag it onto `chrome://extensions`, or distribute it v
 1. Create a ZIP file of the extension directory (the folder containing `manifest.json`, not the folder above it):
    ```bash
    cd social-counts
-   zip -r ../social-counts.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md"
+   zip -r ../social-counts.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "sample/*" -x "RELEASE_NOTES_*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md"
    ```
 2. The ZIP must not exceed 100 MB
 
@@ -223,11 +271,12 @@ A ready-to-use privacy policy is included in the repository at `PRIVACY_POLICY.m
 
 - **Read-only operation**: The extension reads data from social media profiles. It never posts, modifies, or deletes anything on any platform.
 - **Local processing**: All CSV parsing, result aggregation, and database storage happen entirely within the browser. No data is sent to any server controlled by the extension developer.
-- **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, Wikimedia Enterprise at `auth.enterprise.wikimedia.com` and `api.enterprise.wikimedia.com`, YouTube Data API at `www.googleapis.com`), all over HTTPS, and HEAD/GET checks to the websites listed in your CSV (HTTPS unless the CSV gives an `http://` URL).
+- **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, Wikimedia Enterprise at `auth.enterprise.wikimedia.com` and `api.enterprise.wikimedia.com`, YouTube Data API at `www.googleapis.com`), all over HTTPS, and HEAD/GET checks to the websites listed in your CSV (HTTPS unless the CSV gives an `http://` URL). With the optional Congress Knowledge option on, results are also typed into the form of that app's update page on this computer, which the app itself saves; the extension sends no request of its own to it.
 - **Credential storage**: Google API keys, OAuth2 tokens, and Wikimedia Enterprise credentials are stored in `chrome.storage.local`, which is isolated per-extension but stored unencrypted in your Chrome profile folder. Anyone with access to your computer account could read them, so use an Enterprise account used only for this tool. Bluesky needs no credentials; any saved by versions before 1.6.2 are deleted on update. YouTube OAuth2 tokens are short-lived (typically 1 hour) and grant read-only access. Wikimedia Enterprise access tokens last 24 hours and refresh tokens last 90 days.
 - **Content Security Policy**: The manifest enforces a strict CSP that blocks inline scripts and restricts script sources to the extension's own files.
 - **Input validation**: CSV files are validated for required headers before processing. Full profile URLs in the CSV are opened only if they use `https` and belong to that row's platform domain. Website checks refuse private and local-network addresses and are sent without cookies. API responses are checked for expected structure before use. Imported database files are limited to 50 MB and their fields are coerced to plain text.
-- **Message isolation**: The background service worker accepts commands only from the extension's own pages (dashboard and popup), never from the content script that runs on social media sites.
+- **Message isolation**: The background service worker accepts commands only from the extension's own pages (dashboard and popup), never from the content script that runs on social media sites. The one exception is the optional Congress Knowledge page script: it may ask for one reading at a time, and only from a top-level tab on the exact local address saved in the option (port included), on an update page, while the option is on. Those values are checked on what Chrome fills in for each message, never on the message itself.
+- **Congress Knowledge option**: Off by default. Its local-address permission is optional and requested only when switched on. Its page script reads only the page's `data-ck-*` attributes and whether a form shows a `role="alert"` element, builds its bar with `textContent` in a closed shadow root, acts only on real clicks, never runs anything from the page, and types results only into that page's own forms.
 - **Export safety**: CSV exports neutralize spreadsheet formula injection, and export filenames are sanitized.
 - **No remote code execution**: The extension loads no external scripts. All code runs from bundled files reviewed at install time.
 - **OAuth2 sign-in**: The `identity` permission is used only for the optional Google OAuth2 sign-in flow for YouTube Data API access. It is not used for any other purpose and is never invoked unless the user explicitly initiates sign-in. Each sign-in uses a random `state` value that is verified on return to block forged responses.
