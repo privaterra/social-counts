@@ -1,19 +1,19 @@
 # Chrome Web Store Listing — Submission Reference
 
-Everything needed to submit Social Counts v1.6.2 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
+Everything needed to submit Social Counts v1.6.3 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
 
-Last reviewed for submission: 2026-11-30 (v1.6.2).
+Last reviewed for submission: 2026-12-02 (v1.6.3).
 
 ---
 
 ## Pre-submission Checklist
 
 - [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
-- [ ] Tag `v1.6.2` and create its GitHub release
+- [ ] Tag `v1.6.3` and create its GitHub release
 - [ ] Run the manual checks from the release test plan in Chrome (a run across every platform, database import, YouTube Google sign-in, Wikimedia Enterprise login, exported CSV in Excel/Sheets)
 - [ ] Capture 1–5 screenshots at 1280x800 (see [Graphics](#graphics))
 - [ ] Confirm the privacy policy URL loads publicly
-- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.2.zip` can be attached to the GitHub release
+- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.3.zip` can be attached to the GitHub release
 
 ---
 
@@ -113,15 +113,52 @@ English
 
 ### Screenshots (1280x800 or 640x400, at least 1, up to 5)
 
-Suggested shots, in order:
+Plan checked against the v1.6.3 dashboard on 2026-12-02.
 
-1. **Setup tab** — login status, optional API cards (YouTube, Wikimedia Enterprise), rate limiting, and file selection
-2. **Processing in progress** — progress bar around 50% with live log entries across several platforms
-3. **Results table** — completed results with members, platforms, follower counts, and statuses
-4. **Database tab** — a database selected with entry/run counts and the Import and Export sections
-5. **Statistics tab** — per-platform stats and Top 10 rankings
+#### Set up before capturing
 
-Use sample or public accounts only, and make sure no saved credentials are visible.
+1. **Clean Chrome profile.** Load the release ZIP (unzipped) with **Load unpacked**, so no personal extensions, bookmarks or history show.
+2. **Sign in** to X, Instagram, Facebook, YouTube and LinkedIn in that profile. Otherwise the top of the Setup tab is a column of red "Not Logged In" badges, and scraped rows come back "Not Obtained".
+3. **Leave Wikimedia Enterprise disabled.** When it's enabled, its card shows your account email.
+4. **Demo CSV, about 12–15 rows:**
+   - Public officials' official accounts across all platforms; extend `sample/sample-input.csv`.
+   - Avoid personal Facebook profiles and private Instagram accounts; they return "Not Obtained".
+   - Long member names may wrap onto two lines in the results table; shorter ones look tidier.
+5. **Leave Rate Limiting on** (the defaults). Wikipedia throttles bursts of requests. Rows it refuses show **Rate Limited** with Process Status `error`, and after 4 in a row the remaining Wikipedia rows are skipped.
+   - If that happens, wait a few minutes and resume, so the screenshots show a clean run.
+6. **Create a database** (e.g. "119th Congress"), select it on the Setup tab, then run the CSV so the Database tab has entries and a run.
+
+#### How to capture at exactly 1280x800
+
+At 100% the dashboard's 13px table text is hard to read in the store's thumbnails. Capture at **125% zoom**, where the content fills the frame and every table fits without scrolling sideways:
+
+1. Open DevTools (`F12`), then turn on the device toolbar (`Ctrl+Shift+M` / `Cmd+Shift+M`).
+2. Choose **Responsive** and set **1024 × 640** with a device pixel ratio of **1.25** (add it under the toolbar's ⋮ menu → *Add device pixel ratio* if it isn't shown).
+3. Scroll to the framing below, then open the command menu (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run **Capture screenshot**. The PNG is exactly 1280x800, with no browser chrome.
+
+#### Shots, in order
+
+The first screenshot is the one the store shows largest, so lead with results.
+
+| # | Screen | Framing | What it shows |
+|---|---|---|---|
+| 1 | **Setup → Processing Status + Results** (after a run) | Scroll so the "Processing Status" card (100%, "Done", green log lines) is at the top, with the first rows of the Results table below it | The core job: a CSV turned into follower counts across platforms |
+| 2 | **Setup → Processing Status, mid-run** | Start a run and capture at roughly 40–60%, with the progress bar, ETA and several platforms in the log | Live progress, ETA and per-entry status |
+| 3 | **Statistics tab** | Top of the tab: Platform Statistics table, plus the start of Top 10 Rankings | Per-platform success rates and rankings |
+| 4 | **Setup → Login Status** | Top of the Setup tab: all badges green, Bluesky shows "Public API" | Which platforms are ready, at a glance |
+| 5 | **Database tab** | The demo database selected, so entry and run counts show, with the Import Database card below | Tracking results over time; import and export |
+
+Not worth a slot:
+- The welcome screen: it's a logo and one button.
+- The toolbar popup: 360 px wide, so it would need pasting onto a 1280x800 background. It's better saved for a promo tile.
+- The Top 10 *growth* table: it stays empty until a database has runs on different days with changed counts.
+
+#### Final check for every image
+
+- No API key, password, email address or personal account visible
+- Only public officials' official accounts in the data
+- 1280x800 (or 640x400), PNG or JPEG
+- Versions shown match the submission (the header badge reads **v1.6.3**)
 
 ### Promotional images (optional)
 - Small promo tile: 440x280
@@ -206,13 +243,13 @@ Certify all three:
 Build from the release tag so the package contains exactly the released code:
 
 ```bash
-git archive v1.6.2 | tar -x -C /tmp/social-counts-build
+git archive v1.6.3 | tar -x -C /tmp/social-counts-build
 ```
 ```bash
-cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.2.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
+cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.3.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
 ```
 
-(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.2 is about 46 KB.
+(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.3 is about 46 KB.
 
 ---
 

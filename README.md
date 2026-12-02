@@ -210,8 +210,15 @@ Processing progress is saved after each entry when resume is enabled, allowing y
 - **"Not Obtained" on Facebook or Instagram** — Usually a personal Facebook profile (not a public Page) or a private Instagram account. These don't show follower counts to other users, so retrying won't help; use the member's official Page or public account instead.
 - **"Invalid URL" status** — The Username is a full URL that isn't `https` or doesn't belong to that row's platform. Fix the URL or use a plain handle.
 - **Import says "Missing required column"** — The CSV needs `Member`, `Platform`, and `Username` headers (any letter case).
+- **Wikipedia rows show "Rate Limited"** — Wikipedia refused requests because too many arrived too quickly. Each refused lookup is retried once; after 4 in a row the remaining Wikipedia rows are skipped. Keep rate limiting on (or raise the Wikipedia delay), wait a few minutes, then resume or re-run the issues CSV from the Report tab.
 
 ## Release Notes
+
+### 1.6.3
+- **Fixed:** Wikipedia lookups that the API refused (for example `HTTP 429`, "too many requests") were counted as successful. They now count as errors with status **Rate Limited** (or `HTTP <code>`), so they appear in the Report tab's issues list and trigger the usual rate-limit backoff. Runs from earlier versions may have hidden such rows; check the Status column for `HTTP 429`.
+- A refused Wikipedia lookup is retried once, after the wait Wikipedia asks for (up to 10 seconds)
+- Wikipedia requests now identify the extension (`Api-User-Agent: SocialCounts/<version>`), as Wikimedia asks of browser-based tools
+- Wider dashboard layout: the results and statistics tables fit without scrolling sideways, words no longer break mid-word, and follower counts in the results table show thousands separators (downloaded CSVs are unchanged)
 
 ### 1.6.2
 - Removed the Bluesky credentials card. The handle and app password it saved were never used, since Bluesky lookups go through the public API, which needs no login

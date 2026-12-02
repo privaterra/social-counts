@@ -740,15 +740,30 @@ async function checkWikipedia(urlOrTitle) {
 
   try {
     const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=revisions&rvprop=timestamp&rvlimit=1&format=json&origin=*`;
+    // Wikimedia asks browser-based tools to identify themselves; unidentified traffic is throttled harder.
+    const fetchOpts = {
+      headers: { 'Api-User-Agent': `SocialCounts/${chrome.runtime.getManifest().version} (https://github.com/privaterra/social-counts)` },
+    };
     logV(`    Wikipedia API call: ${apiUrl}`);
-    const resp = await fetch(apiUrl);
+    let resp = await fetch(apiUrl, fetchOpts);
+    if (resp.status === 429) {
+      const retryAfter = parseInt(resp.headers.get('Retry-After'), 10);
+      const waitMs = Math.min(Number.isFinite(retryAfter) ? retryAfter * 1000 : 3000, 10000);
+      logV(`    Wikipedia rate limited (429), retrying once in ${waitMs}ms`);
+      await new Promise(r => setTimeout(r, waitMs));
+      resp = await fetch(apiUrl, fetchOpts);
+    }
     if (!resp.ok) {
-      return { followers: 'N/A', lastPosted: 'N/A', status: `HTTP ${resp.status}` };
+      return {
+        error: `Wikipedia API error: HTTP ${resp.status}`,
+        followers: 'N/A', lastPosted: 'N/A',
+        status: resp.status === 429 ? 'Rate Limited' : `HTTP ${resp.status}`,
+      };
     }
     const text = await resp.text();
     let data;
     try { data = JSON.parse(text); } catch {
-      return { followers: 'N/A', lastPosted: 'N/A', status: 'Invalid API response' };
+      return { error: 'Wikipedia API returned a non-JSON response', followers: 'N/A', lastPosted: 'N/A', status: 'Invalid API response' };
     }
     const pages = data.query?.pages;
     if (!pages) return { error: 'No data', status: 'Not Found' };

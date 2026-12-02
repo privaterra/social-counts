@@ -1116,17 +1116,19 @@ function showResults(results) {
   const tbody = document.createElement('tbody');
   for (const r of results) {
     const tr = document.createElement('tr');
+    const followersNum = Number(r.followers);
     const cells = [
       r.member, r.platform, r.username,
-      r.followers || 'N/A',
+      r.followers && Number.isFinite(followersNum) ? followersNum.toLocaleString() : (r.followers || 'N/A'),
       r.lastPosted || 'N/A',
       r.status || r.error || 'N/A',
       r.processStatus || 'N/A',
       r.checkedAt ? new Date(r.checkedAt).toLocaleString() : 'N/A',
     ];
-    cells.forEach(val => {
+    cells.forEach((val, idx) => {
       const td = document.createElement('td');
       td.textContent = val;
+      if (idx === 2) td.className = 'wrap-any';
       tr.appendChild(td);
     });
     tbody.appendChild(tr);
@@ -1238,9 +1240,10 @@ function renderIssuesTable(issues) {
   const tbody = document.createElement('tbody');
   for (const r of issues) {
     const row = document.createElement('tr');
-    [r.member, r.platform, r.username, r.processStatus, r.status || r.error || 'N/A'].forEach(v => {
+    [r.member, r.platform, r.username, r.processStatus, r.status || r.error || 'N/A'].forEach((v, idx) => {
       const td = document.createElement('td');
       td.textContent = v || '';
+      if (idx === 2) td.className = 'wrap-any';
       row.appendChild(td);
     });
     tbody.appendChild(row);
