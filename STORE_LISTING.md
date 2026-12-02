@@ -8,8 +8,8 @@ Last reviewed for submission: 2026-12-02 (v1.7.0).
 
 ## Pre-submission Checklist
 
-- [ ] **Blocker: publish the privacy policy at a public URL.** The repository is private, so `github.com/privaterra/social-counts/blob/main/PRIVACY_POLICY.md` returns 404 to reviewers and users. See [Privacy policy URL](#privacy-policy-url) for options, then paste the public URL there and in the dashboard.
-- [ ] **Give the privacy policy a public contact.** Its Contact section points to this repository's issues, which the public can't open while the repository is private.
+- [x] Publish the privacy policy at a public URL: the repository was made public on 2026-12-02, and the policy loads for visitors who aren't signed in (see [Privacy policy URL](#privacy-policy-url))
+- [x] Give the privacy policy a public contact: its Contact section points to this repository's issues, which anyone can now read (opening one needs a free GitHub account)
 - [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
 - [x] Tag `v1.7.0` and create its GitHub release (published 2026-12-02 on `e39ebdd`)
 - [x] Build the ZIP from the release tag: `social-counts-v1.7.0.zip` on the release (55,710 bytes, SHA-256 `832ef3ec6db94ca206c2f02a5bdf0cf0d9aee66113f116c021a6b52034f571d1`) is the file to upload
@@ -251,14 +251,9 @@ Certify all three:
 - [x] I do not use or transfer user data to determine creditworthiness or for lending purposes
 
 ### Privacy policy URL
-**Needs a public URL before submitting.** The policy is `PRIVACY_POLICY.md` in this repository, but the repository is private, so its GitHub link returns 404 to reviewers and users.
+`https://github.com/privaterra/social-counts/blob/main/PRIVACY_POLICY.md`
 
-Ways to publish it:
-- **On your organization's website,** as a page of its own. This is usually the simplest, and doesn't depend on GitHub.
-- **Make this repository public,** if the code may be public. The link `https://github.com/privaterra/social-counts/blob/main/PRIVACY_POLICY.md` then works as it is.
-- **GitHub Pages:** for a private repository this needs a paid GitHub plan, and the Pages site itself is public.
-
-Check the URL in a private browser window before pasting it into the dashboard.
+The repository is public, so this loads for anyone; checked signed out on 2026-12-02. If the repository is ever made private again, this link returns 404 and the store listing would need the policy hosted somewhere else first (for example on your organization's website).
 
 ---
 
