@@ -441,6 +441,8 @@ async function refreshDbSelectors() {
     $('#db-select').value = defCol.name;
     await saveSetting('defaultCollection', defCol.name);
   }
+
+  await refreshImportSelector();
 }
 
 async function createNewDb() {
@@ -462,7 +464,6 @@ async function createNewDb() {
 
 async function refreshDbManagement() {
   await refreshDbSelectors();
-  await refreshImportSelector();
   refreshDbInfo();
 }
 
@@ -563,7 +564,6 @@ async function createNewImportDb() {
   try {
     await createCollection(trimmed);
     await refreshDbSelectors();
-    await refreshImportSelector();
     $('#import-db-target').value = trimmed;
     updateImportButton();
   } catch (e) {
@@ -614,7 +614,6 @@ async function importDb() {
     msgEl.className = 'msg show success';
     msgEl.textContent = `Imported ${result.imported} entries into "${target}"${result.skipped ? ` (${result.skipped} skipped)` : ''}.`;
     await refreshDbSelectors();
-    await refreshImportSelector();
     refreshDbInfo();
   } catch (e) {
     msgEl.className = 'msg show error';

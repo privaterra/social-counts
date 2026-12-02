@@ -1,19 +1,19 @@
 # Chrome Web Store Listing — Submission Reference
 
-Everything needed to submit Social Counts v1.6.3 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
+Everything needed to submit Social Counts v1.6.4 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
 
-Last reviewed for submission: 2026-12-02 (v1.6.3).
+Last reviewed for submission: 2026-12-02 (v1.6.4).
 
 ---
 
 ## Pre-submission Checklist
 
 - [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
-- [ ] Tag `v1.6.3` and create its GitHub release
+- [ ] Tag `v1.6.4` and create its GitHub release
 - [ ] Run the manual checks from the release test plan in Chrome (a run across every platform, database import, YouTube Google sign-in, Wikimedia Enterprise login, exported CSV in Excel/Sheets)
 - [ ] Capture 1–5 screenshots at 1280x800 (see [Graphics](#graphics))
 - [ ] Confirm the privacy policy URL loads publicly
-- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.3.zip` can be attached to the GitHub release
+- [ ] Build the ZIP from the release tag (see [Preparing the ZIP Package](#preparing-the-zip-package)); a prebuilt `social-counts-v1.6.4.zip` can be attached to the GitHub release
 
 ---
 
@@ -113,7 +113,7 @@ English
 
 ### Screenshots (1280x800 or 640x400, at least 1, up to 5)
 
-Plan checked against the v1.6.3 dashboard on 2026-12-02.
+Plan checked against the v1.6.4 dashboard on 2026-12-02.
 
 #### Set up before capturing
 
@@ -158,7 +158,7 @@ Not worth a slot:
 - No API key, password, email address or personal account visible
 - Only public officials' official accounts in the data
 - 1280x800 (or 640x400), PNG or JPEG
-- Versions shown match the submission (the header badge reads **v1.6.3**)
+- Versions shown match the submission (the header badge reads **v1.6.4**)
 
 ### Promotional images (optional)
 - Small promo tile: 440x280
@@ -243,13 +243,13 @@ Certify all three:
 Build from the release tag so the package contains exactly the released code:
 
 ```bash
-git archive v1.6.3 | tar -x -C /tmp/social-counts-build
+git archive v1.6.4 | tar -x -C /tmp/social-counts-build
 ```
 ```bash
-cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.3.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
+cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.6.4.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
 ```
 
-(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.3 is about 46 KB.
+(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.6.4 is about 46 KB.
 
 ---
 
