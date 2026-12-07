@@ -1,8 +1,10 @@
 # Chrome Web Store Listing — Submission Reference
 
-Everything needed to submit Social Counts v1.7.0 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
+Everything needed to submit Social Counts v1.8.0 in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/). Each section below matches a dashboard tab; copy the text into the matching field.
 
-Last reviewed for submission: 2026-12-02 (v1.7.0).
+Last reviewed for submission: 2026-12-07 (v1.8.0).
+
+What changed for the store since v1.7.0: Mastodon in the description, single-purpose text, host-permission notes, data usage and reviewer test CSV; the "This file comes from Congress Knowledge" option in the description. No permission changed: the manifest differs from v1.7.0 only in its version.
 
 ---
 
@@ -10,9 +12,10 @@ Last reviewed for submission: 2026-12-02 (v1.7.0).
 
 - [x] Publish the privacy policy at a public URL: the repository was made public on 2026-12-02, and the policy loads for visitors who aren't signed in (see [Privacy policy URL](#privacy-policy-url))
 - [x] Give the privacy policy a public contact: its Contact section points to this repository's issues, which anyone can now read (opening one needs a free GitHub account)
+- [x] Privacy policy lists the Mastodon server named in a row as a network destination (updated 2026-12-07; live at the public URL, checked signed out)
 - [x] Remove the unused `https://bsky.app/*` host permission (done in 1.6.1; the extension only calls `public.api.bsky.app`)
-- [x] Tag `v1.7.0` and create its GitHub release (published 2026-12-02 on `e39ebdd`)
-- [x] Build the ZIP from the release tag: `social-counts-v1.7.0.zip` on the release (55,710 bytes, SHA-256 `832ef3ec6db94ca206c2f02a5bdf0cf0d9aee66113f116c021a6b52034f571d1`) is the file to upload
+- [x] Tag `v1.8.0` and create its GitHub release (published 2026-12-07 on `cf5265a`)
+- [x] Build the ZIP from the release tag: `social-counts-v1.8.0.zip` on the release (62,023 bytes, SHA-256 `83bf85382e9a5087f69ed275b72108c8330011e447b8f95f7bf2920559aa1703`) is the file to upload. Its unzipped copy was loaded in Chrome and passed the Mastodon checks
 - [ ] Run the manual checks in Chrome:
   - [ ] a run across every platform, signed in to each
   - [ ] database import
@@ -22,7 +25,10 @@ Last reviewed for submission: 2026-12-02 (v1.7.0).
   - [ ] Congress Knowledge: switching on shows Chrome's permission prompt once; switching off removes the page script and the permission (`chrome://extensions` › Details › Site access)
   - [ ] Congress Knowledge: a sitting with Congress Knowledge itself, signed in to the platforms
   - [ ] Congress Knowledge: the update tab left in the background for ten minutes keeps its pace
-- [ ] Screenshots at 1280x800 (see [Graphics](#graphics)): shots 1, 2, 3 and 5 are taken from the v1.7.0 package; shot 4 (the Congress Knowledge update page) needs the real app on your computer
+  - [ ] Mastodon: a CSV with Mastodon rows gives counts with no permission prompt (passed in headless Chrome on 2026-12-07; repeat in your own Chrome)
+  - [ ] Mastodon: an update page of Congress Knowledge itself with a Mastodon account
+  - [ ] A file exported by Congress Knowledge: the box ticks itself, and the `-counts.csv` results file is accepted by Congress Knowledge's **Congressional social media** import
+- [ ] Screenshots at 1280x800 (see [Graphics](#graphics)): retake shots 1, 2, 3 and 5 from the v1.8.0 package, since the header badge now reads v1.8.0 and the demo data should include Mastodon; shot 4 (the Congress Knowledge update page) needs the real app on your computer
 
 ---
 
@@ -100,6 +106,7 @@ CONGRESS KNOWLEDGE (OPTIONAL, OFF BY DEFAULT)
 - Fills in the update pages of the Congress Knowledge app running on your own computer
 - Press Start on the page: Social Counts reads the listed accounts one at a time and types each result into the page's own form
 - Asks for permission for that one local address only when you switch the option on, and gives it back when you switch it off
+- Recognizes a CSV file exported by Congress Knowledge: checks it against what the export promises, names the results file so it can go straight back in, and suggests a collection for each Congress. Nothing is sent to the app
 
 PRIVACY & SECURITY
 - No account with the developer, no analytics, no tracking
@@ -128,7 +135,7 @@ English
 
 ### Screenshots (1280x800 or 640x400, at least 1, up to 5)
 
-Plan checked against the v1.7.0 dashboard on 2026-12-02.
+Plan checked against the v1.8.0 dashboard on 2026-12-07.
 
 #### Set up before capturing
 
@@ -136,7 +143,7 @@ Plan checked against the v1.7.0 dashboard on 2026-12-02.
 2. **Sign in** to X, Instagram, Facebook, YouTube and LinkedIn in that profile. Otherwise the top of the Setup tab is a column of red "Not Logged In" badges, and scraped rows come back "Not Obtained".
 3. **Leave Wikimedia Enterprise disabled.** When it's enabled, its card shows your account email.
 4. **Demo CSV, about 12–15 rows:**
-   - Public officials' official accounts across all platforms; extend `sample/sample-input.csv`.
+   - Public officials' official accounts across all platforms, Mastodon included; extend `sample/sample-input.csv`, which has a Mastodon row (`@repthompson@mastodon.social`).
    - Avoid personal Facebook profiles and private Instagram accounts; they return "Not Obtained".
    - Long member names may wrap onto two lines in the results table; shorter ones look tidier.
 5. **Leave Rate Limiting on** (the defaults). Wikipedia throttles bursts of requests. Rows it refuses show **Rate Limited** with Process Status `error`, and after 4 in a row the remaining Wikipedia rows are skipped.
@@ -167,7 +174,7 @@ The first screenshot is the one the store shows largest, so lead with results.
 | 4 | **Congress Knowledge update page, mid-sitting** | The app's update page with the device toolbar set as above. Press **Start** in the Social Counts bar and capture after 2–3 accounts have saved: the bar at the bottom right reads "Reading 3 of 12 · instagram" with **Stop**, saved accounts above it, and the next ones still waiting. Scroll so the bar doesn't cover an account being shown | The optional Congress Knowledge option: Social Counts filling in the app's own forms on your computer |
 | 5 | **Database tab** | The demo database selected, so entry and run counts show, with the Import Database card below | Tracking results over time; import and export |
 
-Alternate (the store allows only 5): **Setup → Login Status**, the top of the Setup tab with every badge green and Bluesky showing "Public API". Use it instead of shot 4 if you'd rather not show the Congress Knowledge option, which most users won't have.
+Alternate (the store allows only 5): **Setup → Login Status**, the top of the Setup tab with every badge green and Bluesky and Mastodon showing "Public API". Use it instead of shot 4 if you'd rather not show the Congress Knowledge option, which most users won't have.
 
 Not worth a slot:
 - The welcome screen: it's a logo and one button.
@@ -180,7 +187,7 @@ Not worth a slot:
 - Only public officials' official accounts in the data
 - On the Congress Knowledge shot: no contact, note or other private record from the app, and no user name or email in the app's own header or menus
 - 1280x800 (or 640x400), PNG or JPEG
-- Versions shown match the submission (the header badge reads **v1.7.0**)
+- Versions shown match the submission (the header badge reads **v1.8.0**)
 
 ### Promotional images (optional)
 - Small promo tile: 440x280
@@ -219,6 +226,8 @@ Gathers follower counts, account status, and activity dates for the social media
 | `www.googleapis.com` | Optional: YouTube Data API v3 subscriber lookups with the user's API key or Google sign-in. |
 | `*.house.gov`, `*.senate.gov` | Check that members' official websites listed in the CSV are reachable. These checks send no cookies. |
 
+Mastodon needs no host permission: each account lives on its own server, so none can be listed, and Mastodon's public API answers any origin (`Access-Control-Allow-Origin: *`). The extension makes one request, without cookies or redirects, to the server named in the row's handle (`/api/v1/accounts/lookup`), and refuses IP addresses, ports, `localhost` and other private host names.
+
 Optional host permissions (`optional_host_permissions`, not granted at install):
 
 | Host | Justification |
@@ -244,7 +253,7 @@ Check these data types:
 | Location | No | — |
 | Web history | No | The extension visits only the profiles listed in the user's CSV or Congress Knowledge update page, and records no browsing history. Its Congress Knowledge page script reads nothing on the app's other pages. |
 | User activity | No | — |
-| Website content | **Yes** | Public profile data (follower counts, post dates, account status) is read from the profile pages the extension opens, and kept locally in the user's browser. With the optional Congress Knowledge option on, the account list is read from that app's update page on the user's own computer and the results are typed into that page; nothing goes to the developer. |
+| Website content | **Yes** | Public profile data (follower counts, post dates, account status) is read from the profile pages the extension opens or from the platforms' public APIs (Bluesky, Mastodon, Wikipedia), and kept locally in the user's browser. With the optional Congress Knowledge option on, the account list is read from that app's update page on the user's own computer and the results are typed into that page; nothing goes to the developer. |
 
 Certify all three:
 - [x] I do not sell or transfer user data to third parties, outside of the approved use cases
@@ -271,13 +280,13 @@ The repository is public, so this loads for anyone; checked signed out on 2026-1
 Build from the release tag so the package contains exactly the released code:
 
 ```bash
-git archive v1.7.0 | tar -x -C /tmp/social-counts-build
+git archive v1.8.0 | tar -x -C /tmp/social-counts-build
 ```
 ```bash
-cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.7.0.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
+cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.8.0.zip . -x ".*" -x "__MACOSX/*" -x "*.pem" -x "tests/*" -x "INSTALL.md" -x "README.md" -x "STORE_LISTING.md" -x "PRIVACY_POLICY.md" -x "RELEASE_NOTES_*" -x "sample/*"
 ```
 
-(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.7.0 is about 55 KB. Simplest is to upload the copy attached to the v1.7.0 release (SHA-256 `832ef3ec…f571d1`), which is the one that was tested; a ZIP rebuilt elsewhere holds the same files but may not be byte-identical.
+(Create `/tmp/social-counts-build` first.) `manifest.json` must sit at the top level of the ZIP. The ZIP must not exceed 100 MB; v1.8.0 is about 62 KB. Simplest is to upload the copy attached to the v1.8.0 release (SHA-256 `83bf8538…59aa1703`), which is the one that was tested; a ZIP rebuilt elsewhere holds the same files but may not be byte-identical.
 
 ---
 
