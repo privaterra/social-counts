@@ -38,7 +38,7 @@ Track follower counts and status for social media accounts. Import a CSV, get re
 
 ### Description
 
-Social Counts reads a list of social media accounts from a CSV file and gathers key metrics for each one — follower counts, last activity dates, and account status — across 8 platforms.
+Social Counts reads a list of social media accounts from a CSV file and gathers key metrics for each one — follower counts, last activity dates, and account status — across 9 platforms.
 
 SUPPORTED PLATFORMS
 - X / Twitter — follower count, last post date, account status
@@ -47,6 +47,7 @@ SUPPORTED PLATFORMS
 - YouTube — subscriber count (via page or the optional YouTube Data API with an API key or Google sign-in)
 - LinkedIn — follower count
 - Bluesky — followers, following, post count (via the public AT Protocol API)
+- Mastodon — followers, following, post count, last post date (via each server's public API)
 - Wikipedia — page existence, last revision date, and watchers count (with the optional Wikimedia Enterprise API)
 - Websites — reachability check
 
@@ -190,7 +191,7 @@ Not worth a slot:
 ## Privacy Tab
 
 ### Single purpose description
-Gathers follower counts, account status, and activity dates for the social media accounts the user lists (in a CSV file, or optionally on an update page of the user's own Congress Knowledge app on their computer), and stores and reports on the results locally or types them into that page.
+Gathers follower counts, account status, and activity dates for the social media accounts the user lists (in a CSV file, or optionally on an update page of the user's own Congress Knowledge app on their computer), and stores and reports on the results locally or types them into that page. Mastodon accounts, like Bluesky accounts, are looked up through the platform's public API: one request to the server named in the account's handle, with no login and no tab.
 
 ### Permission justifications
 
@@ -284,14 +285,15 @@ cd /tmp/social-counts-build && zip -r -X ../social-counts-v1.7.0.zip . -x ".*" -
 
 Suggested text:
 
-> Social Counts reads a CSV of social media accounts chosen by the user and collects public follower counts. For X, Instagram, Facebook, YouTube, and LinkedIn it opens each listed profile in a background tab, reads the count with its content script, and closes the tab; the content script is idle on pages the extension didn't open. Bluesky, Wikipedia, and (optionally) YouTube and Wikimedia Enterprise are looked up through their public APIs. All results stay in the user's browser; nothing is sent to the developer and there is no analytics. The cookies permission is read-only and only shows whether the user is logged in to each platform. The identity permission is used only when the user clicks "Sign in with Google" for the optional YouTube Data API. The optional host permissions for `http://localhost` and `http://127.0.0.1` are requested only if the user switches on the off-by-default Congress Knowledge option, which fills in a page of an app on the user's own computer; nothing is sent anywhere else.
+> Social Counts reads a CSV of social media accounts chosen by the user and collects public follower counts. For X, Instagram, Facebook, YouTube, and LinkedIn it opens each listed profile in a background tab, reads the count with its content script, and closes the tab; the content script is idle on pages the extension didn't open. Bluesky, Mastodon, Wikipedia, and (optionally) YouTube and Wikimedia Enterprise are looked up through their public APIs; a Mastodon account is looked up on the server named in its handle, which answers any origin, so no host permission is asked for it. All results stay in the user's browser; nothing is sent to the developer and there is no analytics. The cookies permission is read-only and only shows whether the user is logged in to each platform. The identity permission is used only when the user clicks "Sign in with Google" for the optional YouTube Data API. The optional host permissions for `http://localhost` and `http://127.0.0.1` are requested only if the user switches on the off-by-default Congress Knowledge option, which fills in a page of an app on the user's own computer; nothing is sent anywhere else.
 >
-> To test: save the lines below as a file named `accounts.csv`, then open the dashboard (toolbar icon → Open Dashboard → Get Started), choose that file, click Check, then Start Processing. The Bluesky, Wikipedia and website rows work without logging in to anything; the X row needs an X login to return a count. The optional API settings and the Congress Knowledge option need nothing for this test and can stay off.
+> To test: save the lines below as a file named `accounts.csv`, then open the dashboard (toolbar icon → Open Dashboard → Get Started), choose that file, click Check, then Start Processing. The Bluesky, Mastodon, Wikipedia and website rows work without logging in to anything; the X row needs an X login to return a count. The optional API settings and the Congress Knowledge option need nothing for this test and can stay off.
 >
 > ```
 > Member,Platform,Username
 > Sen. Bernie Sanders (I-VT),X,@SenSanders
 > Sen. Bernie Sanders (I-VT),bluesky,@sanders.senate.gov
+> Rep. Mike Thompson (D-CA-04),mastodon,@repthompson@mastodon.social
 > Sen. Lisa Murkowski (R-AK),wikipedia,https://en.wikipedia.org/wiki/Lisa_Murkowski
 > Del. Eleanor Holmes Norton (D-DC-01),website,https://norton.house.gov
 > ```

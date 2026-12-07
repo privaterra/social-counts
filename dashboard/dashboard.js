@@ -7,6 +7,7 @@ import {
   exportAsJSON, exportAsCSV, exportAsSQL, importFromCSV, importFromJSON,
 } from '../lib/database.js';
 import { normalizeAppOrigin, permissionPattern, syncCkBridge } from '../lib/ck-bridge.js';
+import { isCkExportName, outputNameFor, collectionNameFor, checkCkRows } from '../lib/ck-file.js';
 
 let csvContent = null;
 let parsedEntries = [];
@@ -20,6 +21,9 @@ let logEnabled = false;
 let activeCollection = '';
 let lastRunSummary = null;
 let lastPlatformTimings = null;
+let csvHeaders = [];
+let outputNameBeforeCk = null;
+let runSource = null;
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
@@ -28,8 +32,9 @@ const hide = (el) => { el.style.display = 'none'; };
 
 const PLATFORM_DELAY_KEYS = [
   'x', 'instagram', 'facebook', 'youtube', 'linkedin',
-  'bluesky', 'wikipedia', 'website',
+  'bluesky', 'wikipedia', 'website', 'mastodon',
 ];
+const API_DELAY_KEYS = ['bluesky', 'wikipedia', 'website', 'mastodon'];
 
 const STATUS_ICONS = {
   success: '✓',
@@ -60,7 +65,7 @@ async function init() {
   const delays = settings.platformDelays || {};
   for (const key of PLATFORM_DELAY_KEYS) {
     const el = $(`#delay-${key}`);
-    if (el) el.value = delays[key] ?? (key === 'bluesky' || key === 'wikipedia' || key === 'website' ? 1 : 5);
+    if (el) el.value = delays[key] ?? (API_DELAY_KEYS.includes(key) ? 1 : 5);
   }
   updateThrottleVisibility();
 
@@ -99,6 +104,10 @@ async function init() {
       parsedEntries = state.entries;
       resultMap = state.resultMap || {};
       $('#input-file-name').value = state.inputFileName || '';
+      if (state.inputSource === 'ck') {
+        $('#ck-source').checked = true;
+        applyCkSource();
+      }
       startProcessing(true);
       return;
     }
@@ -153,8 +162,15 @@ function bindEvents() {
     if (file) {
       $('#input-file-name').value = file.name;
       resetValidation();
+      $('#ck-source').checked = isCkExportName(file.name);
+      applyCkSource();
     }
   });
+  $('#ck-source').addEventListener('change', () => {
+    applyCkSource();
+    if (parsedEntries.length > 0) showCkChecks();
+  });
+  $('#btn-ck-collection').addEventListener('click', useCkCollection);
 
   // YouTube API
   $('#btn-save-yt-key').addEventListener('click', saveYouTubeApiKey);
@@ -181,6 +197,7 @@ function bindEvents() {
   $('#db-select').addEventListener('change', () => {
     activeCollection = $('#db-select').value;
     saveSetting('defaultCollection', activeCollection);
+    refreshCkCollectionOffer();
   });
   $('#btn-db-new').addEventListener('click', createNewDb);
 
@@ -776,6 +793,8 @@ async function checkFile() {
   csvContent = text;
 
   const result = validateCSV(text);
+  csvHeaders = result.headers;
+  showCkChecks(result.rows);
 
   if (result.valid) {
     parsedEntries = result.rows;
@@ -864,6 +883,85 @@ function resetValidation() {
   hide($('#resume-section'));
   csvContent = null;
   parsedEntries = [];
+  csvHeaders = [];
+  $('#ck-check-msg').className = 'msg';
+}
+
+// === A file from Congress Knowledge ===
+// Ticked: the output name gets -counts, Check also warns on what the export promises, and a
+// collection named after the Congress is offered. Unticked: everything is as without the option.
+function applyCkSource() {
+  const ticked = $('#ck-source').checked;
+  const inputName = $('#input-file-name').value;
+  const out = $('#output-file-name');
+  if (ticked) {
+    if (outputNameBeforeCk === null) outputNameBeforeCk = out.value;
+    out.value = outputNameFor(inputName);
+  } else {
+    if (outputNameBeforeCk !== null && out.value === outputNameFor(inputName)) out.value = outputNameBeforeCk;
+    outputNameBeforeCk = null;
+    $('#ck-check-msg').className = 'msg';
+  }
+  refreshCkCollectionOffer();
+}
+
+async function refreshCkCollectionOffer() {
+  const offer = $('#ck-collection-offer');
+  const name = $('#ck-source').checked ? collectionNameFor($('#input-file-name').value) : null;
+  if (!name || activeCollection === name) {
+    offer.classList.remove('show');
+    return;
+  }
+  const exists = (await listCollections()).some(c => c.name === name);
+  $('#ck-collection-text').textContent =
+    `Recommended: keep this Congress's counts in their own collection, "${name}"${exists ? '' : ' (new)'}.`;
+  offer.classList.add('show');
+}
+
+async function useCkCollection() {
+  const name = collectionNameFor($('#input-file-name').value);
+  if (!name) return;
+  try {
+    const exists = (await listCollections()).some(c => c.name === name);
+    if (!exists) await createCollection(name);
+    activeCollection = name;
+    await saveSetting('defaultCollection', name);
+    await refreshDbSelectors();
+    $('#db-select').value = name;
+    refreshCkCollectionOffer();
+  } catch (e) {
+    alert(`Failed to use the collection: ${e.message}`);
+  }
+}
+
+function showCkChecks(rows = parsedEntries) {
+  const msgEl = $('#ck-check-msg');
+  if (!$('#ck-source').checked) {
+    msgEl.className = 'msg';
+    return;
+  }
+  const warnings = checkCkRows(csvHeaders, rows);
+  msgEl.replaceChildren();
+  if (warnings.length === 0) {
+    msgEl.className = 'msg show success';
+    msgEl.textContent = 'Fits a Congress Knowledge export: Member, Platform, Username, every platform one Social Counts reads, and every Member cell in the Capitol Hill form or plain text.';
+    return;
+  }
+  const MAX = 25;
+  msgEl.className = 'msg show warning';
+  msgEl.append(`Congress Knowledge export: ${warnings.length} warning${warnings.length === 1 ? '' : 's'}. The run can still start. Rows are counted as in a spreadsheet, the heading being row 1.`);
+  const list = document.createElement('ul');
+  for (const w of warnings.slice(0, MAX)) {
+    const li = document.createElement('li');
+    li.textContent = w;
+    list.appendChild(li);
+  }
+  if (warnings.length > MAX) {
+    const li = document.createElement('li');
+    li.textContent = `and ${warnings.length - MAX} more.`;
+    list.appendChild(li);
+  }
+  msgEl.appendChild(list);
 }
 
 async function saveInputDefault() {
@@ -964,6 +1062,10 @@ async function startProcessing(resume) {
     const data = await chrome.storage.local.get('resumeState');
     const state = data.resumeState;
     if (state && state.resultMap) {
+      if (state.inputSource === 'ck' && !$('#ck-source').checked) {
+        $('#ck-source').checked = true;
+        applyCkSource();
+      }
       resultMap = state.resultMap;
       resumeSkipIndices = Object.keys(resultMap)
         .filter(i => resultMap[i].processStatus === 'ok')
@@ -974,6 +1076,8 @@ async function startProcessing(resume) {
   } else {
     addLog(`Starting: ${parsedEntries.length} entries to process...`);
   }
+  runSource = $('#ck-source').checked ? { ck: true, fileName: $('#input-file-name').value } : null;
+  if (runSource) addLog(`Source: Congress Knowledge export (${runSource.fileName})`, 'notice');
 
   processingResults = buildFullResults();
 
@@ -998,6 +1102,7 @@ async function startProcessing(resume) {
     settings,
     skipIndices: resumeSkipIndices,
     inputFileName: $('#input-file-name').value,
+    inputSource: runSource ? 'ck' : '',
     previousResultMap: resultMap,
     logEnabled,
   });
@@ -1147,6 +1252,7 @@ function saveResumeState() {
   chrome.storage.local.set({
     resumeState: {
       inputFileName: $('#input-file-name').value,
+      inputSource: $('#ck-source').checked ? 'ck' : '',
       entryCount: parsedEntries.length,
       entries: parsedEntries,
       resultMap: { ...resultMap },
@@ -1299,7 +1405,8 @@ function refreshReport() {
   $('#report-skipped').textContent = skipped;
   $('#report-na').textContent = na;
 
-  let meta = `Total processed: ${results.length}`;
+  let meta = runSource ? `Source: Congress Knowledge export (${runSource.fileName}) | ` : '';
+  meta += `Total processed: ${results.length}`;
   if (lastRunSummary) {
     const mins = Math.floor(lastRunSummary.elapsedMs / 60000);
     const secs = Math.round((lastRunSummary.elapsedMs % 60000) / 1000);

@@ -15,7 +15,7 @@
     <p>Add <code>?reject=2</code> to the address to make the page refuse account 2, as the app does with values it does not accept.</p>
 
     <section data-ck-social-run="1" data-ck-contract="1" data-ck-state="open"
-             data-ck-pace='{"X":1,"instagram":1,"facebook":1,"youtube":1,"linkedin":1}' data-ck-cap="3">
+             data-ck-pace='{"X":1,"instagram":1,"facebook":1,"youtube":1,"linkedin":1,"mastodon":1}' data-ck-cap="3">
 
       <article class="account" data-ck-account="1" data-ck-platform="X" data-ck-username="@NASA" data-ck-member="NASA" data-ck-done="no">
         <h2>NASA · X · @NASA</h2>
@@ -69,6 +69,20 @@
           <input type="hidden" name="checkedAt">
           <input type="hidden" name="run" value="1">
           <input type="hidden" name="account" value="4">
+          <button type="submit" data-ck-save>Save</button>
+        </form>
+      </article>
+
+      <article class="account" data-ck-account="5" data-ck-platform="mastodon" data-ck-username="@Mastodon@mastodon.social" data-ck-member="Mastodon project" data-ck-done="no">
+        <h2>Mastodon project · Mastodon · @Mastodon@mastodon.social (read through its public lookup; Social Counts 1.7.0 passes it over)</h2>
+        <form method="post" action="/social-updates/1/save">
+          <label>Followers <input type="text" name="followers" inputmode="numeric" autocomplete="off"></label>
+          <input type="hidden" name="lastUpdated">
+          <input type="hidden" name="status">
+          <input type="hidden" name="processStatus">
+          <input type="hidden" name="checkedAt">
+          <input type="hidden" name="run" value="1">
+          <input type="hidden" name="account" value="5">
           <button type="submit" data-ck-save>Save</button>
         </form>
       </article>

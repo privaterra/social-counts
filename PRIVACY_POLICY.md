@@ -1,7 +1,7 @@
 # Privacy Policy — Social Counts Chrome Extension
 
 **Effective date:** 2024-12-01
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-07
 
 ## Overview
 
@@ -20,7 +20,7 @@ Social Counts is a Chrome extension that gathers publicly available follower cou
 
 All processing occurs entirely within the user's browser:
 
-- **CSV parsing** — The user selects a local CSV file; it is read and processed in-browser
+- **CSV parsing** — The user selects a local CSV file; it is read and processed in-browser. Marking it as a file from Congress Knowledge only changes the checks, the suggested output file name and the suggested collection; nothing is sent to Congress Knowledge or anywhere else
 - **Database import** — JSON or CSV files the user selects for import are read in-browser and written to the local IndexedDB database; they are not uploaded anywhere
 - **Result storage** — Results are stored in the browser's IndexedDB (scoped to the extension's origin) and `chrome.storage.local`; both are isolated per-extension by Chrome
 - **File downloads** — Output CSV files, database exports (JSON/CSV/SQL), log files, and reports are saved to the user's local download folder via Chrome's downloads API
@@ -48,6 +48,7 @@ The extension makes outbound requests only to the following (all HTTPS, except a
 | Destination | Purpose |
 |---|---|
 | `public.api.bsky.app` | Bluesky AT Protocol API — retrieve follower counts |
+| The Mastodon server named in a row's Username (for example `mastodon.social` in `@user@mastodon.social`) | Look up that public profile (`/api/v1/accounts/lookup`): one request per row, without cookies or login, sending only the account name. Private and local-network addresses are refused |
 | `en.wikipedia.org` | MediaWiki API — check page existence and last revision |
 | `www.googleapis.com` | YouTube Data API v3 — retrieve subscriber counts (optional, user-configured) |
 | `api.enterprise.wikimedia.com` | Wikimedia Enterprise API — retrieve article data including watchers count (optional, user-configured) |

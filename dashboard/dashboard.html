@@ -22,7 +22,7 @@
   <div id="options-screen" class="screen">
     <div class="container wide">
       <header>
-        <h1>Social Counts <span class="badge">v1.7.0</span></h1>
+        <h1>Social Counts <span class="badge">v1.8.0</span></h1>
       </header>
 
       <!-- Tab Navigation -->
@@ -64,6 +64,10 @@
             <div class="status-item" data-platform="Bluesky">
               <span class="platform-name">Bluesky</span>
               <span class="status-badge logged-in" id="bluesky-api-status">Public API</span>
+            </div>
+            <div class="status-item" data-platform="Mastodon">
+              <span class="platform-name">Mastodon</span>
+              <span class="status-badge logged-in" id="mastodon-api-status">Public API</span>
             </div>
             <div class="status-item" data-platform="Wikipedia Enterprise">
               <span class="platform-name">Wikipedia Enterprise</span>
@@ -230,6 +234,11 @@
                 <span class="input-suffix">s</span>
               </div>
               <div class="form-row inline">
+                <label for="delay-mastodon">Mastodon (API)</label>
+                <input type="number" id="delay-mastodon" min="0" max="30" value="1" class="input-narrow">
+                <span class="input-suffix">s</span>
+              </div>
+              <div class="form-row inline">
                 <label for="delay-wikipedia">Wikipedia (API)</label>
                 <input type="number" id="delay-wikipedia" min="0" max="30" value="1" class="input-narrow">
                 <span class="input-suffix">s</span>
@@ -314,7 +323,19 @@
                 <button id="btn-check-file" class="btn btn-secondary btn-sm">Check</button>
               </div>
             </div>
+            <div class="form-row">
+              <label class="tick-row" for="ck-source">
+                <input type="checkbox" id="ck-source">
+                <span>This file comes from Congress Knowledge</span>
+              </label>
+              <p class="hint">Ticked by itself for a file named as Congress Knowledge names its export, such as <code>120-social-media-list-2026_12_06_1.csv</code>. Check then also warns on headings, platforms and Member cells that do not fit that export, and the output name gets <code>-counts</code> added. Nothing is sent to Congress Knowledge.</p>
+            </div>
+            <div id="ck-collection-offer" class="msg info offer-row">
+              <span id="ck-collection-text"></span>
+              <button id="btn-ck-collection" class="btn btn-secondary btn-sm">Use it</button>
+            </div>
             <div id="file-validation-msg" class="msg"></div>
+            <div id="ck-check-msg" class="msg"></div>
           </div>
 
           <div class="file-section">

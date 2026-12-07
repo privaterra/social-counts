@@ -12,6 +12,7 @@ A Google Chrome extension that obtains follower counts, last-updated dates, and 
 | YouTube | Subscribers, last upload | DOM scraping or YouTube Data API v3 (API key / OAuth2) |
 | LinkedIn | Followers | DOM scraping |
 | Bluesky | Followers, following, posts | AT Protocol API |
+| Mastodon | Followers, following, posts, last posted | Public API |
 | Wikipedia | Page existence, last revision, watchers | MediaWiki API or Wikimedia Enterprise API |
 | Website | Accessibility (reachable or not) | HTTP HEAD request |
 
@@ -59,13 +60,15 @@ Open the dashboard and click **Get Started** to continue.
 
 **Bluesky** — No setup needed. Lookups use Bluesky's public API, which doesn't require an account; the Login Status grid shows "Public API".
 
+**Mastodon** — No setup needed. Each account is looked up on its own server through Mastodon's public API, with no account and no tab; the Login Status grid shows "Public API".
+
 **YouTube Data API** — Optional. Provides faster, more reliable YouTube subscriber lookups than tab-based scraping. Two authentication methods are available: **Google Sign-In (OAuth2)** (recommended) and **API Key**. See [INSTALL.md](INSTALL.md) for full setup instructions.
 
 **Wikimedia Enterprise API** — Optional. Uses the [Wikimedia Enterprise API](https://enterprise.wikimedia.com/docs/) for Wikipedia lookups, providing watchers count and richer article metadata. Requires a Wikimedia Enterprise account ([dashboard.enterprise.wikimedia.com](https://dashboard.enterprise.wikimedia.com/dashboard)). When enabled, the extension authenticates with your credentials, obtains a 24-hour access token (with a 90-day refresh token), and auto-refreshes tokens as needed during processing. Falls back to the free MediaWiki API automatically if the Enterprise API is unavailable. Free tier includes 50,000 requests/month.
 
 **Congress Knowledge** — Optional, off by default. Lets Social Counts fill in an update page of the Congress Knowledge app running on this computer. See [Working with Congress Knowledge](#working-with-congress-knowledge).
 
-**Rate Limiting** — Configurable per-platform delays between requests. Delays auto-increase when rate limiting is detected during processing. Each platform has an independent delay setting (e.g., 6s for X, 10s for LinkedIn, 1s for Bluesky API).
+**Rate Limiting** — Configurable per-platform delays between requests. Delays auto-increase when rate limiting is detected during processing. Each platform has an independent delay setting (e.g., 6s for X, 10s for LinkedIn, 1s for the Bluesky and Mastodon APIs).
 
 **Resume** — When enabled, processing progress is saved after each entry so you can resume where you left off if stopped or interrupted.
 
@@ -73,7 +76,7 @@ Open the dashboard and click **Get Started** to continue.
 
 **Database** — Optionally save results to a named database (IndexedDB). Create, rename, or delete databases from the Database tab. Each processing run is recorded with timestamps and summary statistics. Databases can be exported as JSON, CSV, or SQL, and imported from JSON or CSV.
 
-**Input File** — Click **Choose File** to select your CSV. Click **Check** to validate it. If valid, the button turns green and **Start Processing** appears.
+**Input File** — Click **Choose File** to select your CSV. Click **Check** to validate it. If valid, the button turns green and **Start Processing** appears. Under the file chooser, **This file comes from Congress Knowledge** is ticked by itself for a file Congress Knowledge exported; see [A file from Congress Knowledge](#a-file-from-congress-knowledge).
 
 **Output File** — Set the filename for the downloaded results CSV.
 
@@ -136,8 +139,25 @@ Del. Eleanor Holmes Norton (D-DC-01),website,https://norton.house.gov
 - **Username** can be a handle (`@SenSanders`), a bare name (`repemiliasykes`), or a full URL (`https://www.facebook.com/SenatorTedCruz`)
 - **Full URLs** for scraped platforms (X, Instagram, Facebook, YouTube, LinkedIn) must use `https` and point to that platform's own domain (e.g. `facebook.com` for a Facebook row). Other URLs are rejected with status `Invalid URL` and are not opened
 - **Website** rows can be any public site; local-network and private addresses (`localhost`, `192.168.x.x`, etc.) are refused
-- **Platform** values: `X`, `twitter`, `instagram`, `facebook`, `youtube`, `linkedin`, `bluesky`, `wikipedia`, `website`
+- **Mastodon** rows name the account and its server (its *instance*) in one of three forms: `@user@instance`, `user@instance`, or the profile link `https://instance/@user` (for example `@repthompson@mastodon.social`). A name without its server (`@repthompson`) gets status `Invalid Handle`. A link must be plain `https` with a domain name (no IP address, no port, no `localhost`) and the path `/@user` and nothing more; anything else gets `Invalid URL`. Neither is counted toward rate limiting
+- **Platform** values (any letter case): `X`, `twitter`, `instagram`, `facebook`, `youtube`, `linkedin`, `bluesky`, `wikipedia`, `website`, `mastodon`
 - A sample file is included at `sample/sample-input.csv`
+
+### A file from Congress Knowledge
+
+Congress Knowledge (in **Settings › Utilities**) exports its social media accounts as a CSV file for Social Counts, named `<Congress>-social-media-list-<yyyy>_<mm>_<dd>_<n>.csv`, where `<n>` counts that day's exports from 1: for example `120-social-media-list-2026_12_06_1.csv`. It has the three headings above; Member cells are written the Capitol Hill way (`Rep. First Last (D-OR-03)`, `Sen. First Last (R-OR)`) or as a contact's name, and Mastodon accounts as `user@instance`.
+
+Under the file chooser, **This file comes from Congress Knowledge** is ticked by itself when the chosen file is named that way. You can untick it, or tick it by hand for a file with another name. While it is ticked:
+
+- **Check** also warns, by row number (the heading is row 1), when the headings are not exactly `Member`, `Platform`, `Username`, when a Platform is not one Social Counts reads, or when a Member cell starts like the Capitol Hill form but does not fit it. These are warnings only: the run can still start.
+- The **output file name** starts as the input's name with `-counts` added, for example `120-social-media-list-2026_12_06_1-counts.csv`. You can change it; the saved default output name stays as it is.
+- The output file keeps its eight headings, the layout Congress Knowledge's **Congressional social media** import reads, so the results file goes straight back in.
+- Every row is read, Bluesky, Wikipedia, websites and Mastodon included.
+- Social Counts recommends a collection named after the Congress, such as `120-social-media-list`, so each Congress builds up its own history. Press **Use it** to create (if needed) and choose it; nothing is chosen for you.
+- The Report tab and the log say `Source: Congress Knowledge export` and the file name.
+- A stopped run keeps the option: resuming it ticks the box again.
+
+Nothing is sent to Congress Knowledge: the results reach it only when you bring the results file in there yourself. With the box unticked, everything works as before. A sample export is included at `sample/120-social-media-list-2026_12_06_1.csv`.
 
 ### Output File
 
@@ -147,7 +167,7 @@ Member,Platform,Username,Followers,Last Updated,Status,Process Status,Checked At
 
 `Process Status` is one of `ok`, `error`, `not_obtained` (page loaded but no data was visible, e.g. a private or personal profile), or `skipped` (platform rate-limited).
 
-Cells that would be interpreted as spreadsheet formulas (starting with `=`, `+`, or similar) are prefixed with `'` so Excel and Google Sheets treat them as text. `@handles` and negative numbers are left unchanged.
+Cells that would be interpreted as spreadsheet formulas (starting with `=`, `+`, or similar) are prefixed with `'` so Excel and Google Sheets treat them as text. `@handles`, Mastodon handles (`@user@instance`) and negative numbers are left unchanged, so every Username is written back exactly as it came in.
 
 ## Project Structure
 
@@ -169,7 +189,10 @@ social-counts/
 │   └── ck-bridge.js           # Congress Knowledge update-page script (registered only while the option is on)
 ├── lib/
 │   ├── ck-bridge.js           # Congress Knowledge option: address check, permission, page values, registration
+│   ├── ck-file.js             # "This file comes from Congress Knowledge": file name, output name, collection, checks
 │   ├── csv.js                 # CSV parsing, validation & generation
+│   ├── hosts.js               # Refuses private and local-network host names
+│   ├── mastodon.js            # Mastodon handles and the public account lookup
 │   ├── database.js            # IndexedDB wrapper (collections, entries, runs, import/export)
 │   ├── storage.js             # Chrome storage helpers
 │   ├── youtube-api.js         # YouTube Data API v3 (API key & OAuth2 auth)
@@ -177,9 +200,9 @@ social-counts/
 ├── icons/                     # Extension icons (16, 48, 128px)
 ├── sample/
 │   ├── sample-input.csv       # Example input file
+│   ├── 120-social-media-list-2026_12_06_1.csv  # Example file as Congress Knowledge exports it
 │   └── ck/                    # Sample Congress Knowledge update page for trying the option
-├── tests/
-│   └── ck-bridge.test.mjs     # Node tests (node --test tests/*.test.mjs)
+├── tests/                     # Node tests (node --test tests/*.test.mjs)
 ├── INSTALL.md                 # Installation, packaging & YouTube API setup guide
 ├── STORE_LISTING.md           # Chrome Web Store submission details
 └── PRIVACY_POLICY.md          # Privacy policy for Chrome Web Store
@@ -190,6 +213,7 @@ social-counts/
 - **Scraping platforms** (X, Instagram, Facebook, YouTube, LinkedIn): The extension opens each profile in a background tab, injects a content script to extract data from the DOM, then closes the tab. Per-platform throttle delays are applied between requests, and delays auto-increase when rate limiting is detected.
 - **YouTube Data API**: When an API key or OAuth2 token is configured, YouTube lookups use the Data API v3 instead of tab scraping — faster and more reliable.
 - **Bluesky**: Uses the public AT Protocol API (`app.bsky.actor.getProfile`) — no tab needed.
+- **Mastodon**: Makes one request to the account's own server, `https://<instance>/api/v1/accounts/lookup?acct=<user>`, with no cookies, no redirects followed and a 20-second limit — no tab, no login, and no extra permission, because Mastodon's API answers any origin. It writes followers, following, posts and the day of the latest post, with status `Active`, `Suspended`, `Limited`, `Moved` or `Account Not Found`. A server that refuses public lookups (or does not answer in 20 seconds) gives `Error` with "This Mastodon server does not allow public lookups."; a server that is limiting requests (HTTP 429) gives `Error`, counted toward rate limiting. For a moved account, the log names the new handle; the results never do.
 - **Wikipedia**: Uses the MediaWiki API (or optionally the Wikimedia Enterprise API for richer data including watchers count) to check page existence and last revision timestamp — no tab needed.
 - **Website**: Performs an HTTP request (without cookies) to check accessibility — no tab needed. Private and local-network addresses are refused.
 
@@ -206,6 +230,7 @@ Congress Knowledge is a separate app that runs on your own computer (by default 
 
 Things to know:
 - Be logged in to X, Instagram, Facebook, YouTube and LinkedIn in the same Chrome profile; otherwise those accounts come back with no figures.
+- Mastodon accounts are read too, through each server's public API as in a CSV run (no tab), at the page's pace. The new handle of a moved account is never typed into the page.
 - Bluesky, Wikipedia and websites are read by Congress Knowledge itself, so the bar passes them over.
 - Such a run uses none of this extension's saved keys, sign-ins, files or collections, writes nothing to its storage or database, downloads nothing, and sends nothing anywhere except into the form on the local page.
 - If four readings of one platform fail in a row, the rest of that platform's accounts are left as they are for that sitting.
@@ -242,9 +267,20 @@ python3 -m http.server 3210 --bind 127.0.0.1 --directory sample/ck
 - **"Invalid URL" status** — The Username is a full URL that isn't `https` or doesn't belong to that row's platform (for website rows: a malformed address). Fix the URL or use a plain handle.
 - **Website rows show "Unreachable" / Not Obtained** — The site didn't respond (down, moved, or the domain no longer exists). These rows are listed in the Report tab's issues CSV so you can re-check them later; they don't count toward rate limiting. "Blocked (private address)" means the URL points at a local-network address, which the extension never contacts.
 - **Import says "Missing required column"** — The CSV needs `Member`, `Platform`, and `Username` headers (any letter case).
+- **Mastodon row shows "Invalid Handle"** — The Username has no server. Write it as `@user@instance`, `user@instance` or `https://instance/@user`.
+- **Mastodon row shows "Error"** — The server does not allow lookups without a login, did not answer in 20 seconds, or is limiting requests. The log (when enabled) names which.
 - **Wikipedia rows show "Rate Limited"** — Wikipedia refused requests because too many arrived too quickly. Each refused lookup is retried once; after 4 in a row the remaining Wikipedia rows are skipped. Keep rate limiting on (or raise the Wikipedia delay), wait a few minutes, then resume or re-run the issues CSV from the Report tab.
 
 ## Release Notes
+
+### 1.8.0
+- **New: Mastodon.** A row whose Platform is `mastodon` gets its followers, following, posts and the day of the latest post through the account's own server's public API, with no tab, no login and no new permission. The Username can be `@user@instance`, `user@instance` or `https://instance/@user`, and is written back unchanged. Statuses: `Active`, `Suspended`, `Limited`, `Moved` (the new handle is in the log only), `Account Not Found`, or `Error` when a server refuses public lookups, does not answer in 20 seconds or is limiting requests. A name without its server is `Invalid Handle`; a link that is not plain `https://domain/@user` is `Invalid URL`. See [CSV Format](#input-file).
+  - Login Status shows Mastodon as "Public API"; Rate Limiting has a "Mastodon (API)" delay (default 1 s); Statistics and the Report list Mastodon.
+  - The Congress Knowledge option reads Mastodon accounts on update pages too (contract still version 1).
+  - Mastodon handles (`@user@instance`) are no longer prefixed with `'` in the results file.
+- **New: "This file comes from Congress Knowledge"** under Input File. Ticked by itself for a file named as Congress Knowledge names its export (`120-social-media-list-2026_12_06_1.csv`). Check then warns on headings, platforms and Member cells that do not fit the export, the output name gets `-counts` added, a collection named after the Congress is recommended, and the Report and log name the source. The option is kept on resume, and nothing is sent to Congress Knowledge. See [A file from Congress Knowledge](#a-file-from-congress-knowledge).
+- Unticked, and for files without Mastodon rows, everything works as in 1.7.0.
+- More Node tests: Mastodon handles and answers, the Congress Knowledge file checks, and the formula guard.
 
 ### 1.7.0
 - **New: Congress Knowledge option** (off by default). Reads the accounts listed on an update page of the Congress Knowledge app on this computer and types each result into that page's form, after you press **Start** in the Social Counts bar on the page. See [Working with Congress Knowledge](#working-with-congress-knowledge).
