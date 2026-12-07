@@ -6,7 +6,7 @@
   if (globalThis.__socialCountsCkBridge) return;
   globalThis.__socialCountsCkBridge = true;
 
-  const PLATFORMS = ['x', 'instagram', 'facebook', 'youtube', 'linkedin'];
+  const PLATFORMS = ['x', 'instagram', 'facebook', 'youtube', 'linkedin', 'mastodon'];
   const UPDATE_PATH = /^\/social-updates\/\d{1,12}\/?$/;
   const DIGITS = /^\d{1,12}$/;
   // A reply the service worker still owes is not documented to keep it alive, so long

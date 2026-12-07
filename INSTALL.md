@@ -50,6 +50,8 @@ The extension requests access to specific domains. No data is sent to these site
 | `auth.enterprise.wikimedia.com`, `api.enterprise.wikimedia.com` | (Optional) Sign in to and query the Wikimedia Enterprise API |
 | `*.house.gov`, `*.senate.gov` | Perform HEAD/GET requests to verify that congressional member websites are accessible |
 
+Mastodon needs no host permission and nothing to set up: each account is looked up on the server named in its handle, whose public API answers any origin.
+
 ### Optional Host Permissions
 
 Not requested at install. Chrome asks for one of these only when you switch on the Congress Knowledge option, for the address you enter, and the extension gives it back when you switch the option off.
@@ -183,7 +185,7 @@ Congress Knowledge is a separate app that runs on your own computer. Its update 
 2. In Congress Knowledge, press **Update** for a member, a list or a contact
 3. On the update page, press **Start** in the Social Counts bar in the bottom-right corner. **Stop** ends the sitting after the account in hand
 
-Bluesky, Wikipedia and websites are read by Congress Knowledge itself, so the bar passes them over. A reading for the app uses none of the extension's saved keys, sign-ins, files or collections, and writes nothing to its storage or database.
+Mastodon accounts are read too, through each server's public API. Bluesky, Wikipedia and websites are read by Congress Knowledge itself, so the bar passes them over. A reading for the app uses none of the extension's saved keys, sign-ins, files or collections, and writes nothing to its storage or database.
 
 ### Switching it off
 
@@ -263,7 +265,7 @@ Because this extension uses the `cookies` and `tabs` permissions, Chrome Web Sto
 - The extension reads cookies only to check login status; it does not store, transmit, or modify cookies
 - Tab access is used to load profile pages in the background; browsing history is not recorded or transmitted
 - All data processing happens locally in the browser
-- The only external network requests are to public APIs (Bluesky, Wikipedia, YouTube Data API) and website accessibility checks
+- The only external network requests are to public APIs (Bluesky, Mastodon, Wikipedia, YouTube Data API) and website accessibility checks
 
 A ready-to-use privacy policy is included in the repository at `PRIVACY_POLICY.md`. You can host it on GitHub Pages, any static hosting provider, or your organization's website, and use the URL when submitting to the Chrome Web Store.
 
@@ -271,7 +273,7 @@ A ready-to-use privacy policy is included in the repository at `PRIVACY_POLICY.m
 
 - **Read-only operation**: The extension reads data from social media profiles. It never posts, modifies, or deletes anything on any platform.
 - **Local processing**: All CSV parsing, result aggregation, and database storage happen entirely within the browser. No data is sent to any server controlled by the extension developer.
-- **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, Wikimedia Enterprise at `auth.enterprise.wikimedia.com` and `api.enterprise.wikimedia.com`, YouTube Data API at `www.googleapis.com`), all over HTTPS, and HEAD/GET checks to the websites listed in your CSV (HTTPS unless the CSV gives an `http://` URL). With the optional Congress Knowledge option on, results are also typed into the form of that app's update page on this computer, which the app itself saves; the extension sends no request of its own to it.
+- **External API calls**: The only outbound requests are to public APIs (Bluesky at `public.api.bsky.app`, Wikipedia at `en.wikipedia.org`, Wikimedia Enterprise at `auth.enterprise.wikimedia.com` and `api.enterprise.wikimedia.com`, YouTube Data API at `www.googleapis.com`, and the Mastodon server named in each Mastodon row, without cookies), all over HTTPS, and HEAD/GET checks to the websites listed in your CSV (HTTPS unless the CSV gives an `http://` URL). With the optional Congress Knowledge option on, results are also typed into the form of that app's update page on this computer, which the app itself saves; the extension sends no request of its own to it.
 - **Credential storage**: Google API keys, OAuth2 tokens, and Wikimedia Enterprise credentials are stored in `chrome.storage.local`, which is isolated per-extension but stored unencrypted in your Chrome profile folder. Anyone with access to your computer account could read them, so use an Enterprise account used only for this tool. Bluesky needs no credentials; any saved by versions before 1.6.2 are deleted on update. YouTube OAuth2 tokens are short-lived (typically 1 hour) and grant read-only access. Wikimedia Enterprise access tokens last 24 hours and refresh tokens last 90 days.
 - **Content Security Policy**: The manifest enforces a strict CSP that blocks inline scripts and restricts script sources to the extension's own files.
 - **Input validation**: CSV files are validated for required headers before processing. Full profile URLs in the CSV are opened only if they use `https` and belong to that row's platform domain. Website checks refuse private and local-network addresses and are sent without cookies. API responses are checked for expected structure before use. Imported database files are limited to 50 MB and their fields are coerced to plain text.

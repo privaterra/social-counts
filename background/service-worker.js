@@ -2,6 +2,8 @@ import { toCSV } from '../lib/csv.js';
 import { fetchYouTubeViaAPI, validateYouTubeApiKey, validateOAuthToken, getOAuthURL } from '../lib/youtube-api.js';
 import { checkWikipediaEnterprise, validateCredentials as validateWmeCredentials, login as wmeLogin } from '../lib/wikimedia-enterprise.js';
 import { CK_PLATFORMS, normalizeAppOrigin, normalizeCount, fieldsOf, syncCkBridge } from '../lib/ck-bridge.js';
+import { fetchMastodonProfile } from '../lib/mastodon.js';
+import { isPrivateHost } from '../lib/hosts.js';
 
 let stopRequested = false;
 
@@ -91,13 +93,17 @@ async function handleCk(message, sender) {
 
 // One account for an update page: the page is read as for a standalone run, with the same
 // one retry. No saved key or sign-in is used, and nothing is stored or downloaded.
+// Mastodon is read through the server's public lookup, with no tab, as in a CSV run.
 async function readOneForCk(platform, username) {
   let data;
   try {
-    data = await scrapeProfile(platform, username);
+    const read = platform === 'mastodon'
+      ? () => fetchMastodonProfile(username, { log: logV })
+      : (opts) => scrapeProfile(platform, username, opts);
+    data = await read();
     const nothing = d => (!d.followers || d.followers === 'N/A') && (!d.lastPosted || d.lastPosted === 'N/A');
     if (!data.error && nothing(data)) {
-      const again = await scrapeProfile(platform, username, { waitTime: 6000 });
+      const again = await read({ waitTime: 6000 });
       if (!again.error && !nothing(again)) data = again;
     }
   } catch (e) {
@@ -118,7 +124,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     processEntries(
       message.entries, message.settings, message.skipIndices || [],
       message.inputFileName || '', message.previousResultMap || {},
-      message.logEnabled || false,
+      message.logEnabled || false, message.inputSource === 'ck' ? 'ck' : '',
     ).then(sendResponse).catch(err => {
       processingState.active = false;
       sendResponse({
@@ -356,10 +362,10 @@ async function checkLoginStatus() {
 
 const DEFAULT_PLATFORM_DELAYS = {
   x: 6, instagram: 8, facebook: 6, youtube: 5, linkedin: 10,
-  bluesky: 1, wikipedia: 1, website: 1,
+  bluesky: 1, wikipedia: 1, website: 1, mastodon: 1,
 };
 
-async function processEntries(entries, settings, skipIndices, inputFileName, previousResultMap, logEnabled) {
+async function processEntries(entries, settings, skipIndices, inputFileName, previousResultMap, logEnabled, inputSource = '') {
   processingState.active = true;
   processingState.logEnabled = logEnabled;
   processingState.logBuffer = [];
@@ -393,6 +399,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
   logV(`Throttling: ${throttle ? 'enabled' : 'disabled'}`);
   if (throttle) logV(`Platform delays: ${JSON.stringify(platformDelays)}`);
   logV(`Input file: ${inputFileName}`);
+  if (inputSource === 'ck') logV(`Source: Congress Knowledge export (${inputFileName})`);
   if (youtubeCredential) logV(`YouTube Data API: enabled (${youtubeAuthMethod})`);
 
   for (let i = 0; i < total; i++) {
@@ -447,6 +454,12 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
         const data = await fetchBlueskyProfile(entry.username);
         Object.assign(result, data);
         logV(`  <- followers=${data.followers || 'N/A'}, error=${data.error || 'none'}`);
+      } else if (platform === 'mastodon') {
+        isApiPlatform = true;
+        logV(`  -> Mastodon API: ${entry.username}`);
+        const data = await fetchMastodonProfile(entry.username, { log: logV });
+        Object.assign(result, data);
+        logV(`  <- followers=${data.followers || 'N/A'}, status=${data.status || 'N/A'}, error=${data.error || 'none'}`);
       } else if (platform === 'wikipedia') {
         isApiPlatform = true;
         let data;
@@ -581,7 +594,7 @@ async function processEntries(entries, settings, skipIndices, inputFileName, pre
     if (processedCount % 5 === 0 || processedCount >= toProcess || stopRequested) {
       chrome.storage.local.set({
         resumeState: {
-          inputFileName, entryCount: total, entries,
+          inputFileName, inputSource, entryCount: total, entries,
           resultMap: { ...fullResultMap }, timestamp: Date.now(),
         },
       });
@@ -846,29 +859,6 @@ async function checkWikipedia(urlOrTitle) {
     logV(`    Wikipedia exception: ${e.message}`);
     return { error: e.message, status: 'Error' };
   }
-}
-
-function isPrivateHost(hostname) {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') ||
-      h.endsWith('.internal') || h.endsWith('.lan') || !h.includes('.') && !h.includes(':')) {
-    return true;
-  }
-  const v4 = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return a === 0 || a === 10 || a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      a >= 224;
-  }
-  if (h.includes(':')) {
-    return h === '::' || h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) ||
-      h.startsWith('::ffff:');
-  }
-  return false;
 }
 
 async function checkWebsite(url) {

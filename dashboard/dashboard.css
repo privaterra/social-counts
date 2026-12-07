@@ -422,6 +422,13 @@ input[type="file"] {
 .msg.success { background: var(--success-bg); color: var(--success); }
 .msg.error { background: var(--danger-bg); color: var(--danger); }
 .msg.info { background: #eff6ff; color: var(--primary); }
+.msg.warning { background: var(--warning-bg); color: var(--warning); }
+.msg ul { margin: 6px 0 0 18px; padding: 0; }
+.msg.offer-row.show { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* Tick box */
+.tick-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.tick-row input { margin: 0; }
 
 /* Resume banner */
 .resume-banner {

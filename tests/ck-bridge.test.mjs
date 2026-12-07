@@ -50,7 +50,8 @@ test('normalizeCount', () => {
 });
 
 test('constants', () => {
-  assert.deepEqual(CK_PLATFORMS, ['x', 'instagram', 'facebook', 'youtube', 'linkedin']);
+  assert.deepEqual(CK_PLATFORMS, ['x', 'instagram', 'facebook', 'youtube', 'linkedin', 'mastodon']);
+  assert.ok(CK_PLATFORMS.includes('mastodon'));
   assert.equal(CK_SCRIPT_ID, 'ck-bridge');
 });
 
