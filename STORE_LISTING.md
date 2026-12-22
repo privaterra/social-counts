@@ -28,7 +28,8 @@ What changed for the store since v1.7.0: Mastodon in the description, single-pur
   - [ ] Mastodon: a CSV with Mastodon rows gives counts with no permission prompt (passed in headless Chrome on 2026-12-07; repeat in your own Chrome)
   - [ ] Mastodon: an update page of Congress Knowledge itself with a Mastodon account
   - [ ] A file exported by Congress Knowledge: the box ticks itself, and the `-counts.csv` results file is accepted by Congress Knowledge's **Congressional social media** import
-- [ ] Screenshots at 1280x800 (see [Graphics](#graphics)): retake shots 1, 2, 3 and 5 from the v1.8.0 package, since the header badge now reads v1.8.0 and the demo data should include Mastodon; shot 4 (the Congress Knowledge update page) needs the real app on your computer
+- [x] Screenshots 1, 2, 3 and 5 at 1280x800 (see [Graphics](#graphics)): retaken on 2026-12-07 from the unzipped v1.8.0 release package. The header badge reads v1.8.0, and the demo data includes Mastodon (`@repthompson@mastodon.social`, shown in shot 1's results and shot 3's platform table)
+- [ ] Screenshot 4 (the Congress Knowledge update page): needs the real app on your computer
 
 ---
 
